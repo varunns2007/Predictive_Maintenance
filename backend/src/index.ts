@@ -237,7 +237,8 @@ app.get('/api/clauses', getClauses);
 app.post('/api/clauses/:id/confirm', confirmClause);
 app.post('/api/clauses/:id/reject', rejectClause);
 
-// POST Payment Adjudication
+// POST Payment Adjudication (preserve both route shapes)
+app.post('/api/payments/adjudicate', adjudicatePayment);
 app.post('/api/payments/:id/adjudicate', adjudicatePayment);
 
 // GET Audit Chain SHA-256 Verification
@@ -287,7 +288,11 @@ app.get('/api/notifications', async (req, res) => {
   }
 });
 
-app.listen(ENV.PORT, () => {
-  console.log(`⚡ AI-Powered Compliance Engine API running on http://localhost:${ENV.PORT}`);
-  startTelemetrySimulator();
-});
+export { app };
+
+if (require.main === module) {
+  app.listen(ENV.PORT, () => {
+    console.log(`⚡ AI-Powered Compliance Engine API running on http://localhost:${ENV.PORT}`);
+    startTelemetrySimulator();
+  });
+}

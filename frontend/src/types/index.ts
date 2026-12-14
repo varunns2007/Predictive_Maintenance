@@ -70,6 +70,9 @@ export interface Telemetry {
   hookHeight?: number;
   hydraulicPressure?: number;
   motorTemperature?: number;
+  temperature?: number;
+  vibration?: number;
+  battery?: number;
   engineHours?: number;
   fuelLevel?: number;
   windSpeed?: number;

@@ -9,6 +9,7 @@ export async function sendMultiChannelAlerts(equipment: any, violation: any) {
       data: {
         equipmentId: equipment.id,
         violationId: violation.id,
+        escalationLevel: violation.severity === 'Critical' ? 'SAFETY_OFFICER' : 'SUPERVISOR',
         channel,
         message,
         recipient: channel === 'SMS' ? '+15550192834' : channel === 'EMAIL' ? 'safety-officer@enterprise.com' : 'Operations Supervisor',

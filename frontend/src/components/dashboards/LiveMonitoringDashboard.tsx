@@ -107,7 +107,7 @@ export const LiveMonitoringDashboard: React.FC = () => {
               </div>
               <div className="grid grid-cols-2 gap-1 text-[11px] text-[#5D0D18] font-semibold">
                 <span>Payload: <strong className="text-[#5D0D18] font-extrabold">{t.weight ? `${t.weight}kg` : 'N/A'}</strong></span>
-                <span>Temp: <strong className="text-[#5D0D18] font-extrabold">{t.temperature !== undefined ? `${t.temperature}°C` : 'N/A'}</strong></span>
+                <span>Temp: <strong className="text-[#5D0D18] font-extrabold">{(t.motorTemperature ?? t.temperature) !== undefined ? `${t.motorTemperature ?? t.temperature}°C` : 'N/A'}</strong></span>
               </div>
               <div className="text-[10px] text-[#5D0D18]/70 font-mono font-bold truncate">
                 GPS: {t.lat.toFixed(4)}, {t.lng.toFixed(4)}

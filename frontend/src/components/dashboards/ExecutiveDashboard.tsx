@@ -50,7 +50,7 @@ export const ExecutiveDashboard: React.FC = () => {
       .finally(() => setLoading(false));
   }, []);
 
-  const crane = equipments[0] || {
+  const crane: Partial<Equipment> = equipments[0] || {
     equipmentId: 'CRANE-MAX-101',
     name: 'Titan Heavy Duty Tower Crane #101',
     type: 'Tower Crane',
@@ -59,6 +59,7 @@ export const ExecutiveDashboard: React.FC = () => {
     currentRisk: 18.5,
     complianceScore: 96.8,
     riskCategory: 'Low',
+    telemetries: [],
   };
 
   const latestTele = crane.telemetries && crane.telemetries[0];

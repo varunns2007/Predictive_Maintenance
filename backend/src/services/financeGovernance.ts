@@ -138,10 +138,14 @@ export async function adjudicatePaymentHold(
   });
 
   // 3. Cryptographic SHA-256 Audit Trail Record
+  const validUser = reviewerId
+    ? await prisma.user.findFirst({ where: { OR: [{ id: reviewerId }, { name: reviewerId }] }, select: { id: true } })
+    : null;
+
   await AuditChainService.createAuditEntry({
     equipmentId: hold.equipmentId,
     violationId: hold.violationId || undefined,
-    userId: reviewerId,
+    userId: validUser?.id,
     action: 'ADJUDICATION_SUBMITTED',
     ruleViolated: `Payment Adjudication (${decision})`,
     operator: reviewerId,

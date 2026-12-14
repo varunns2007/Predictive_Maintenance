@@ -70,7 +70,7 @@ export const EquipmentDetailModal: React.FC<EquipmentDetailModalProps> = ({ equi
             </div>
             <div className="bg-[#FFFDF7] p-3 rounded-xl border border-[#9FB2AC]/40 shadow-xs">
               <div className="text-[10px] text-[#5D0D18] font-bold flex items-center gap-1"><Thermometer className="w-3 h-3 text-[#5D0D18]" /> Temperature</div>
-              <div className="text-sm font-mono font-black text-[#5D0D18] mt-1">{latestTele?.temperature !== undefined ? `${latestTele.temperature}°C` : 'N/A'}</div>
+              <div className="text-sm font-mono font-black text-[#5D0D18] mt-1">{(latestTele?.motorTemperature ?? latestTele?.temperature) !== undefined ? `${latestTele?.motorTemperature ?? latestTele?.temperature}°C` : 'N/A'}</div>
             </div>
             <div className="bg-[#FFFDF7] p-3 rounded-xl border border-[#9FB2AC]/40 shadow-xs">
               <div className="text-[10px] text-[#5D0D18] font-bold flex items-center gap-1"><Activity className="w-3 h-3 text-[#5D0D18]" /> Vibration</div>

@@ -1,9 +1,8 @@
-import { PrismaClient } from '@prisma/client';
+import prisma from '../db/client';
 import crypto from 'crypto';
 
-const prisma = new PrismaClient();
-
 const GENESIS_HASH = 'GENESIS_HASH_0000000000000000000000000000000000000000000000000000000000000000';
+let writeQueue: Promise<unknown> = Promise.resolve();
 
 export interface CreateAuditEntryInput {
   equipmentId?: string;
@@ -23,40 +22,43 @@ export class AuditChainService {
    * Appends an immutable, hash-chained log entry to the audit trail
    */
   static async createAuditEntry(input: CreateAuditEntryInput) {
-    // 1. Fetch latest log entry to get previous hash
-    const latestEntry = await prisma.auditLog.findFirst({
-      orderBy: { timestamp: 'desc' },
+    const task = writeQueue.then(async () => {
+      // 1. Fetch latest log entry to get previous hash
+      const latestEntry = await prisma.auditLog.findFirst({
+        orderBy: { timestamp: 'desc' },
+      });
+
+      const previousHash = latestEntry?.currentHash || GENESIS_HASH;
+      const timestamp = new Date();
+      const tempId = crypto.randomUUID();
+
+      // 2. Compute SHA-256 hash of payload + previousHash
+      const hashData = `${tempId}|${timestamp.toISOString()}|${input.action}|${input.ruleViolated || ''}|${input.sensorValue || ''}|${input.riskScore || ''}|${input.detailsJson || ''}|${previousHash}`;
+      const currentHash = crypto.createHash('sha256').update(hashData).digest('hex');
+
+      // 3. Save entry to DB
+      return prisma.auditLog.create({
+        data: {
+          id: tempId,
+          timestamp,
+          equipmentId: input.equipmentId,
+          violationId: input.violationId,
+          userId: input.userId,
+          action: input.action,
+          ruleViolated: input.ruleViolated,
+          sensorValue: input.sensorValue,
+          operator: input.operator,
+          location: input.location,
+          riskScore: input.riskScore,
+          detailsJson: input.detailsJson,
+          previousHash,
+          currentHash,
+        },
+      });
     });
 
-    const previousHash = latestEntry?.currentHash || GENESIS_HASH;
-    const timestamp = new Date();
-    const tempId = crypto.randomUUID();
-
-    // 2. Compute SHA-256 hash of payload + previousHash
-    const hashData = `${tempId}|${timestamp.toISOString()}|${input.action}|${input.ruleViolated || ''}|${input.sensorValue || ''}|${input.riskScore || ''}|${input.detailsJson || ''}|${previousHash}`;
-    const currentHash = crypto.createHash('sha256').update(hashData).digest('hex');
-
-    // 3. Save entry to DB
-    const logEntry = await prisma.auditLog.create({
-      data: {
-        id: tempId,
-        timestamp,
-        equipmentId: input.equipmentId,
-        violationId: input.violationId,
-        userId: input.userId,
-        action: input.action,
-        ruleViolated: input.ruleViolated,
-        sensorValue: input.sensorValue,
-        operator: input.operator,
-        location: input.location,
-        riskScore: input.riskScore,
-        detailsJson: input.detailsJson,
-        previousHash,
-        currentHash,
-      },
-    });
-
-    return logEntry;
+    writeQueue = task.catch(() => undefined);
+    return task;
   }
 
   /**

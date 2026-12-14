@@ -32,18 +32,25 @@ export const EquipmentDashboard: React.FC = () => {
       .finally(() => setLoading(false));
   }, []);
 
-  const crane = equipments[0] || {
+  const crane: Equipment = equipments[0] || {
+    id: 'crane-fallback',
     equipmentId: 'CRANE-MAX-101',
     name: 'Titan Heavy Duty Tower Crane #101',
     type: 'Tower Crane',
     industry: 'Construction & Heavy Infrastructure',
     status: 'Operational',
+    manufactureYear: 2024,
     manufacturer: 'Liebherr Heavy Duty Cranes',
     model: '280 EC-H 12 Litronic',
+    boomLength: 60,
+    workingRadius: 45,
+    maxLoadLimit: 10000,
     currentRisk: 18.5,
     complianceScore: 96.8,
+    riskCategory: 'Low',
     lat: 12.9816,
     lng: 80.2552,
+    telemetries: [],
   };
 
   const latestTele = crane.telemetries && crane.telemetries[0];
