@@ -10,19 +10,19 @@ export const AgenticAIAssistant: React.FC<AgenticAIAssistantProps> = ({ onClose 
   const [messages, setMessages] = useState<Array<{ sender: 'user' | 'ai'; text: string; structuredCards?: any[] }>>([
     {
       sender: 'ai',
-      text: 'Hello Varun! I am your Agentic AI Compliance & Insurance Assistant. I have live retrieval access over all stored IoT telemetry, contract clauses, risk scores, and payment holds. Ask me anything!',
+      text: 'Hello Varun! I am the TwinSense Grounded Intelligence Assistant. Ask me about machine failure probabilities, SHAP fault drivers, production bottlenecks, What-If simulations, outcome verifications, contract rules, payment holds, or SHA-256 audit verification.',
     }
   ]);
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
 
   const samplePrompts = [
-    "When did crane 23 exceed safe load?",
-    "Why was payment frozen?",
-    "List all compressor failures.",
-    "Which contracts were violated?",
-    "Show yesterday's violations.",
-    "Generate insurance report.",
+    "Which machine is most likely to fail?",
+    "Why is the assembly machine degrading?",
+    "How does this machine affect factory output?",
+    "What happens if we perform maintenance now?",
+    "Did the recommended maintenance action work?",
+    "Which vendor invoices are on hold and why?",
   ];
 
   const handleSend = async (promptText?: string) => {
@@ -54,9 +54,9 @@ export const AgenticAIAssistant: React.FC<AgenticAIAssistantProps> = ({ onClose 
           </div>
           <div>
             <h2 className="text-sm font-black text-[#FFF9EB] flex items-center gap-1.5">
-              Agentic AI Assistant <Sparkles className="w-3.5 h-3.5 text-[#FFF9EB] animate-pulse" />
+              TwinSense Grounded AI <Sparkles className="w-3.5 h-3.5 text-[#FFF9EB] animate-pulse" />
             </h2>
-            <p className="text-[11px] text-[#9FB2AC] font-mono font-bold">OpenAI RAG &amp; Vector Retrieval</p>
+            <p className="text-[11px] text-[#9FB2AC] font-mono font-bold">Live Twin, ML, SimPy &amp; Audit Retrieval</p>
           </div>
         </div>
         <button onClick={onClose} className="p-1 text-[#FFF9EB] hover:opacity-80 rounded-xl">

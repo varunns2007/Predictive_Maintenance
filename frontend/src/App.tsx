@@ -4,11 +4,9 @@ import { AuthProvider } from './context/AuthContext';
 import { ThemeProvider } from './context/ThemeContext';
 import { Sidebar } from './components/layout/Sidebar';
 import { Navbar } from './components/layout/Navbar';
-import { ExecutiveDashboard } from './components/dashboards/ExecutiveDashboard';
 import { EquipmentDashboard } from './components/dashboards/EquipmentDashboard';
 import { LiveMonitoringDashboard } from './components/dashboards/LiveMonitoringDashboard';
 import { ComplianceDashboard } from './components/dashboards/ComplianceDashboard';
-import { FinanceDashboard } from './components/dashboards/FinanceDashboard';
 import { AuditorDashboard } from './components/dashboards/AuditorDashboard';
 import { DigitalPassportView } from './components/dashboards/DigitalPassportView';
 import { OperatorProfileDashboard } from './components/dashboards/OperatorProfileDashboard';
@@ -20,18 +18,25 @@ import { ClauseConfirmationView } from './components/dashboards/ClauseConfirmati
 import { AdjudicationWorkspace } from './components/dashboards/AdjudicationWorkspace';
 import { AuditChainInspector } from './components/dashboards/AuditChainInspector';
 
+import { FactoryOverviewView } from './components/twinsense/FactoryOverviewView';
+import { LiveTwin3DView } from './components/twinsense/LiveTwin3DView';
+import { PredictiveMaintenanceView } from './components/twinsense/PredictiveMaintenanceView';
+import { ProductionIntelligenceView } from './components/twinsense/ProductionIntelligenceView';
+import { WhatIfLabView } from './components/twinsense/WhatIfLabView';
+import { RecommendationsView } from './components/twinsense/RecommendationsView';
+import { OutcomeVerificationView } from './components/twinsense/OutcomeVerificationView';
+import { LiveTelemetryView } from './components/twinsense/LiveTelemetryView';
+
 export const App: React.FC = () => {
   const [showUploadModal, setShowUploadModal] = useState(false);
   const [showAIDrawer, setShowAIDrawer] = useState(false);
   const [lastViolationId, setLastViolationId] = useState<string>('');
 
-  // Request Native System Notification Permission for Automatic Limit Breach Alerts
   useEffect(() => {
     if ('Notification' in window && Notification.permission !== 'granted') {
       Notification.requestPermission();
     }
 
-    // Auto-poll for live limit breaches every 5 seconds to trigger automatic alerts
     const interval = setInterval(async () => {
       try {
         const violations = await fetchViolations();
@@ -39,12 +44,10 @@ export const App: React.FC = () => {
           const latest = violations[0];
           if (latest.id !== lastViolationId && ['High', 'Critical'].includes(latest.severity)) {
             setLastViolationId(latest.id);
-
-            // Trigger System Notification
             if ('Notification' in window && Notification.permission === 'granted') {
-              new Notification(`🚨 CLAUSEGUARD BREACH ALERT: ${latest.type}`, {
-                body: `Asset CRANE-MAX-101: Measured ${latest.sensorValue} vs Strictest Limit ${latest.contractLimit}. Vendor Payment FROZEN.`,
-                icon: '/favicon.svg'
+              new Notification(`TWINSENSE GOVERNANCE ALERT: ${latest.type}`, {
+                body: `Asset ${latest.equipment?.equipmentId || 'CRANE-MAX-101'}: ${latest.sensorValue} vs ${latest.contractLimit}`,
+                icon: '/favicon.svg',
               });
             }
           }
@@ -52,7 +55,7 @@ export const App: React.FC = () => {
       } catch (err) {
         console.error('Error polling limit breaches:', err);
       }
-    }, 5000);
+    }, 8000);
 
     return () => clearInterval(interval);
   }, [lastViolationId]);
@@ -62,38 +65,48 @@ export const App: React.FC = () => {
       <AuthProvider>
         <Router>
           <div className="flex min-h-screen bg-[#FFF9EB] text-[#2B0509]">
-            {/* Sidebar */}
             <Sidebar
               onOpenUploadModal={() => setShowUploadModal(true)}
               onToggleAIDrawer={() => setShowAIDrawer(!showAIDrawer)}
             />
 
-            {/* Main Content Body */}
             <div className="flex-1 flex flex-col min-w-0">
               <Navbar />
               <main className="flex-1">
                 <Routes>
-                  <Route path="/" element={<ClauseConfirmationView />} />
-                  <Route path="/clauses" element={<ClauseConfirmationView />} />
-                  <Route path="/adjudication" element={<AdjudicationWorkspace />} />
-                  <Route path="/audit-chain" element={<AuditChainInspector />} />
-                  <Route path="/compliance" element={<ComplianceDashboard />} />
-                  <Route path="/finance" element={<AdjudicationWorkspace />} />
+                  {/* OPERATIONS (Default Factory Environment) */}
+                  <Route path="/" element={<FactoryOverviewView />} />
+                  <Route path="/twin-3d" element={<LiveTwin3DView />} />
                   <Route path="/equipment" element={<EquipmentDashboard />} />
+                  <Route path="/telemetry" element={<LiveTelemetryView />} />
                   <Route path="/passport" element={<DigitalPassportView />} />
-                  <Route path="/operators" element={<OperatorProfileDashboard />} />
-                  <Route path="/map" element={<LiveMonitoringDashboard />} />
+
+                  {/* INTELLIGENCE */}
+                  <Route path="/predictive" element={<PredictiveMaintenanceView />} />
+                  <Route path="/production" element={<ProductionIntelligenceView />} />
+                  <Route path="/bottlenecks" element={<ProductionIntelligenceView />} />
+                  <Route path="/what-if" element={<WhatIfLabView />} />
+                  <Route path="/recommendations" element={<RecommendationsView />} />
+                  <Route path="/verifications" element={<OutcomeVerificationView />} />
+
+                  {/* GOVERNANCE (Retained CLAUSEGUARD Layer) */}
+                  <Route path="/clauses" element={<ClauseConfirmationView />} />
+                  <Route path="/compliance" element={<ComplianceDashboard />} />
+                  <Route path="/adjudication" element={<AdjudicationWorkspace />} />
+                  <Route path="/finance" element={<AdjudicationWorkspace />} />
+                  <Route path="/audit-chain" element={<AuditChainInspector />} />
                   <Route path="/auditor" element={<AuditChainInspector />} />
+                  <Route path="/operators" element={<OperatorProfileDashboard />} />
+                  <Route path="/reports" element={<AuditorDashboard />} />
+                  <Route path="/map" element={<LiveMonitoringDashboard />} />
                 </Routes>
               </main>
             </div>
 
-            {/* Slide-over Agentic AI Assistant Drawer */}
             {showAIDrawer && (
               <AgenticAIAssistant onClose={() => setShowAIDrawer(false)} />
             )}
 
-            {/* Document AI PDF Modal */}
             {showUploadModal && (
               <ContractUploadModal onClose={() => setShowUploadModal(false)} />
             )}

@@ -32,7 +32,8 @@ export const EquipmentDashboard: React.FC = () => {
       .finally(() => setLoading(false));
   }, []);
 
-  const crane: Equipment = equipments[0] || {
+  const manufacturingAssets = equipments.filter((e: any) => e.environment === 'manufacturing');
+  const crane: Equipment = equipments.find((e) => e.equipmentId === 'CRANE-MAX-101') || {
     id: 'crane-fallback',
     equipmentId: 'CRANE-MAX-101',
     name: 'Titan Heavy Duty Tower Crane #101',
@@ -74,6 +75,50 @@ export const EquipmentDashboard: React.FC = () => {
 
   return (
     <div className="p-6 space-y-6 bg-[#FFF9EB] min-h-screen text-[#2B0509]">
+      {/* Manufacturing Equipment Registry Cards */}
+      <div className="bg-[#FFFDF7] p-5 rounded-3xl border border-[#9FB2AC]/40 shadow-sm space-y-4">
+        <div className="flex items-center justify-between">
+          <div>
+            <h2 className="text-lg font-black text-[#5D0D18]">Smart Manufacturing Equipment Registry (Line A)</h2>
+            <p className="text-xs text-[#5D0D18]/70 font-semibold">
+              Extensible asset definitions with nominal capacities, operating constraints, sensor channels, and ML model compatibility
+            </p>
+          </div>
+          <span className="text-xs font-mono font-bold px-3 py-1 rounded-xl bg-[#5D0D18] text-[#FFF9EB]">
+            {manufacturingAssets.length} Manufacturing Assets
+          </span>
+        </div>
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          {manufacturingAssets.map((m: any) => {
+            const compat = m.compatibleModelTypes ? JSON.parse(m.compatibleModelTypes) : [];
+            return (
+              <div key={m.id} className="p-4 rounded-2xl bg-[#FFF9EB] border border-[#9FB2AC]/40 space-y-2 text-xs">
+                <div className="flex items-center justify-between">
+                  <span className="font-mono font-black text-[#5D0D18]">{m.equipmentId}</span>
+                  <span className="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 font-mono text-[10px] font-bold">{m.status}</span>
+                </div>
+                <div className="font-bold">{m.name}</div>
+                <div className="font-mono text-[11px]">
+                  Capacity: <strong>{m.nominalCapacityPerHour} u/hr</strong> • Cycle: {m.nominalCycleTimeSec}s
+                </div>
+                <div className="font-mono text-[11px]">
+                  Health: <strong>{m.healthScore}%</strong> • Compliance: <strong>{m.complianceScore}%</strong>
+                </div>
+                <div className="text-[10px] font-mono opacity-80">
+                  Models: {compat.length > 0 ? compat.join(', ') : 'None'}
+                </div>
+                <button
+                  onClick={() => setSelectedEquipment(m)}
+                  className="w-full mt-1 py-1.5 rounded-lg bg-[#5D0D18] text-[#FFF9EB] text-[11px] font-bold"
+                >
+                  Inspect Asset &amp; Clauses
+                </button>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+
       {/* Header */}
       <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4 bg-[#FFFDF7] p-6 rounded-3xl border border-[#9FB2AC]/40 shadow-sm">
         <div>

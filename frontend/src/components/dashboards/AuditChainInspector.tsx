@@ -1,10 +1,11 @@
 import React, { useState, useEffect } from 'react';
-import { fetchAuditLogs, verifyAuditChain } from '../../services/api';
-import { Key, ShieldCheck, AlertOctagon, RefreshCw } from 'lucide-react';
+import { createAuditCheckpoint, fetchAuditLogs, verifyAuditChain } from '../../services/api';
+import { Key, ShieldCheck, AlertOctagon, RefreshCw, Stamp } from 'lucide-react';
 
 export const AuditChainInspector: React.FC = () => {
   const [logs, setLogs] = useState<any[]>([]);
   const [verification, setVerification] = useState<any | null>(null);
+  const [checkpointInfo, setCheckpointInfo] = useState<any | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
 
   const loadLogs = async () => {
@@ -34,24 +35,42 @@ export const AuditChainInspector: React.FC = () => {
             <span className="px-2.5 py-0.5 text-xs font-black uppercase tracking-wider bg-[#FFF9EB] text-[#5D0D18] rounded-full">
               Pillar B — Audit Integrity
             </span>
-            <span className="text-xs text-[#9FB2AC] font-semibold">Cryptographic SHA-256 Immutability</span>
+            <span className="text-xs text-[#9FB2AC] font-semibold">Tamper-Evident SHA-256 Hash Chain + Signed Checkpoints</span>
           </div>
           <h1 className="text-2xl font-black text-[#FFF9EB] mt-1 flex items-center gap-2">
             <Key className="w-6 h-6 text-[#FFF9EB]" />
             Tamper-Evident SHA-256 Audit Inspector
           </h1>
           <p className="text-xs text-[#9FB2AC] font-semibold mt-1 max-w-3xl">
-            Every telemetry ingest, clause extraction, risk calculation, payment freeze, and adjudication decision is cryptographically chained.
+            Every telemetry ingest, ML prediction, simulation, decision approval, outcome verification, clause confirmation, and payment hold is hash-chained. Note: local hash chains provide tamper evidence (not absolute immutability without external signed checkpoints).
           </p>
         </div>
 
-        <button
-          onClick={loadLogs}
-          className="flex items-center gap-2 px-4 py-2 bg-[#FFF9EB] text-[#5D0D18] text-xs font-black rounded-xl shadow-md transition-all hover:bg-[#FFFDF7] shrink-0"
-        >
-          <RefreshCw className="w-4 h-4 text-[#5D0D18]" /> Re-Verify Chain
-        </button>
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <button
+            onClick={async () => {
+              const cp = await createAuditCheckpoint();
+              setCheckpointInfo(cp);
+              await loadLogs();
+            }}
+            className="flex items-center gap-2 px-4 py-2 bg-[#7A1422] border border-[#FFF9EB]/40 text-[#FFF9EB] text-xs font-black rounded-xl shadow-md transition-all hover:bg-[#911B2B]"
+          >
+            <Stamp className="w-4 h-4" /> Sign HMAC Checkpoint
+          </button>
+          <button
+            onClick={loadLogs}
+            className="flex items-center gap-2 px-4 py-2 bg-[#FFF9EB] text-[#5D0D18] text-xs font-black rounded-xl shadow-md transition-all hover:bg-[#FFFDF7]"
+          >
+            <RefreshCw className="w-4 h-4 text-[#5D0D18]" /> Re-Verify Chain
+          </button>
+        </div>
       </div>
+
+      {checkpointInfo && (
+        <div className="p-4 bg-emerald-50 border border-emerald-400 rounded-2xl text-xs font-mono text-emerald-950">
+          Signed Checkpoint Created ({checkpointInfo.checkpointId}) • HMAC-SHA256: {checkpointInfo.signature?.slice(0, 32)}...
+        </div>
+      )}
 
       {/* Verification Status Banner */}
       {verification && (

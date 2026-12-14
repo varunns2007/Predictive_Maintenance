@@ -14,15 +14,17 @@ import {
 } from 'lucide-react';
 
 export const DigitalPassportView: React.FC = () => {
+  const [selectedAsset, setSelectedAsset] = useState<string>('ASM-001');
   const [passport, setPassport] = useState<any>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    fetchPassport('CRANE-MAX-101')
+    setLoading(true);
+    fetchPassport(selectedAsset)
       .then(setPassport)
       .catch(console.error)
       .finally(() => setLoading(false));
-  }, []);
+  }, [selectedAsset]);
 
   if (loading) {
     return <div className="p-8 text-center text-[#5D0D18] font-bold">Loading Digital Equipment Passport...</div>;
@@ -47,10 +49,22 @@ export const DigitalPassportView: React.FC = () => {
             Immutable Equipment Passport for {passport?.name} (Liebherr 280 EC-H 12 Litronic).
           </p>
         </div>
-        <div className="bg-[#FFF9EB] px-4 py-2 rounded-2xl text-right shadow-md border border-[#9FB2AC]/40">
-          <div className="text-[10px] text-[#5D0D18] font-extrabold uppercase">Lifetime Compliance Rating</div>
-          <div className="text-2xl font-black text-[#5D0D18] font-mono">
-            {passport?.complianceScore?.toFixed(1) || '96.8'}% (VERY GOOD)
+        <div className="flex flex-wrap items-center gap-3">
+          <select
+            value={selectedAsset}
+            onChange={(e) => setSelectedAsset(e.target.value)}
+            className="px-3 py-2 rounded-xl bg-[#FFF9EB] text-[#5D0D18] text-xs font-black border border-[#9FB2AC]"
+          >
+            <option value="ASM-001">ASM-001 (Robotic Assembly)</option>
+            <option value="CNC-001">CNC-001 (CNC Machining)</option>
+            <option value="PKG-001">PKG-001 (Packaging)</option>
+            <option value="CRANE-MAX-101">CRANE-MAX-101 (Tower Crane)</option>
+          </select>
+          <div className="bg-[#FFF9EB] px-4 py-2 rounded-2xl text-right shadow-md border border-[#9FB2AC]/40">
+            <div className="text-[10px] text-[#5D0D18] font-extrabold uppercase">Lifetime Compliance Rating</div>
+            <div className="text-2xl font-black text-[#5D0D18] font-mono">
+              {passport?.complianceScore?.toFixed(1) || '96.8'}%
+            </div>
           </div>
         </div>
       </div>

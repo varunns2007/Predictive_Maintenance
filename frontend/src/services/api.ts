@@ -9,12 +9,14 @@ const api = axios.create({
   },
 });
 
-export const fetchEquipment = async () => {
-  const res = await api.get('/equipment');
+// ==================== EXISTING CLAUSEGUARD GOVERNANCE APIS ====================
+
+export const fetchEquipment = async (environment?: string) => {
+  const res = await api.get('/equipment', { params: environment ? { environment } : undefined });
   return res.data;
 };
 
-export const fetchPassport = async (equipmentId: string = 'CRANE-MAX-101') => {
+export const fetchPassport = async (equipmentId: string = 'ASM-001') => {
   const res = await api.get(`/passport/${equipmentId}`);
   return res.data;
 };
@@ -91,6 +93,11 @@ export const verifyAuditChain = async () => {
   return res.data;
 };
 
+export const createAuditCheckpoint = async () => {
+  const res = await api.post('/audit/checkpoint');
+  return res.data;
+};
+
 export const sendTelemetryPayload = async (payload: any) => {
   const res = await api.post('/telemetry', payload);
   return res.data;
@@ -111,3 +118,125 @@ export const fetchNotifications = async () => {
   return res.data;
 };
 
+// ==================== TWINSENSE INDUSTRIAL DIGITAL TWIN APIS ====================
+
+export const fetchEnvironments = async () => {
+  const res = await api.get('/environments');
+  return res.data;
+};
+
+export const fetchFactories = async () => {
+  const res = await api.get('/factories');
+  return res.data;
+};
+
+export const fetchEquipmentRegistry = async (environment?: string) => {
+  const res = await api.get('/equipment/registry', { params: environment ? { environment } : undefined });
+  return res.data;
+};
+
+export const fetchDigitalTwins = async (environment?: string) => {
+  const res = await api.get('/digital-twins', { params: environment ? { environment } : undefined });
+  return res.data;
+};
+
+export const fetchSimulatorStatus = async () => {
+  const res = await api.get('/simulator/status');
+  return res.data;
+};
+
+export const controlSimulatorApi = async (payload: { action: 'start' | 'pause' | 'reset' | 'step'; seed?: number; speedMultiplier?: number }) => {
+  const res = await api.post('/simulator/control', payload);
+  return res.data;
+};
+
+export const injectSimulatorFault = async (payload: { equipmentId: string; faultType: string; degradationRate?: number }) => {
+  const res = await api.post('/simulator/inject-fault', payload);
+  return res.data;
+};
+
+export const clearSimulatorFault = async (payload: { equipmentId: string; mode?: string }) => {
+  const res = await api.post('/simulator/clear-fault', payload);
+  return res.data;
+};
+
+export const ingestTelemetryApi = async (payload: any) => {
+  const res = await api.post('/telemetry/ingest', payload);
+  return res.data;
+};
+
+export const fetchMqttStatus = async () => {
+  const res = await api.get('/iot/mqtt/status');
+  return res.data;
+};
+
+export const fetchMlHealth = async () => {
+  const res = await api.get('/ml/health');
+  return res.data;
+};
+
+export const fetchMlModels = async () => {
+  const res = await api.get('/ml/models');
+  return res.data;
+};
+
+export const runMlPrediction = async (equipmentId: string) => {
+  const res = await api.post(`/ml/predict/${equipmentId}`);
+  return res.data;
+};
+
+export const fetchPredictionHistory = async (equipmentId: string) => {
+  const res = await api.get(`/ml/predictions/${equipmentId}`);
+  return res.data;
+};
+
+export const fetchProductionAnalysis = async (persist = true) => {
+  const res = await api.get('/production/analysis', { params: { persist: persist ? 'true' : 'false' } });
+  return res.data;
+};
+
+export const runWhatIfSimulationApi = async (payload: {
+  targetEquipmentId: string;
+  horizonHours?: number;
+  replications?: number;
+  seed?: number;
+  weights?: { production: number; riskReduction: number; costEfficiency: number; downtimeReduction: number };
+}) => {
+  const res = await api.post('/simulations/what-if', payload);
+  return res.data;
+};
+
+export const fetchSimulations = async () => {
+  const res = await api.get('/simulations');
+  return res.data;
+};
+
+export const fetchRecommendations = async () => {
+  const res = await api.get('/recommendations');
+  return res.data;
+};
+
+export const approveRecommendationApi = async (id: string, reviewer?: string) => {
+  const res = await api.post(`/recommendations/${id}/approve`, { reviewer });
+  return res.data;
+};
+
+export const rejectRecommendationApi = async (id: string, reviewer?: string) => {
+  const res = await api.post(`/recommendations/${id}/reject`, { reviewer });
+  return res.data;
+};
+
+export const executeSimulatedRecommendationApi = async (id: string, executor?: string) => {
+  const res = await api.post(`/recommendations/${id}/execute-simulated`, { executor });
+  return res.data;
+};
+
+export const fetchOutcomeVerifications = async () => {
+  const res = await api.get('/verifications');
+  return res.data;
+};
+
+export const evaluateOutcomeVerificationApi = async (id: string, evaluator?: string) => {
+  const res = await api.post(`/verifications/${id}/evaluate`, { evaluator });
+  return res.data;
+};
