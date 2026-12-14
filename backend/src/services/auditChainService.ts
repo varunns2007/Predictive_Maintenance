@@ -8,6 +8,8 @@ export interface CreateAuditEntryInput {
   equipmentId?: string;
   violationId?: string;
   userId?: string;
+  environment?: string;
+  checkpointSignature?: string;
   action: string; // TELEMETRY_INGEST, STRICTEST_VIOLATION_DETECTED, PAYMENT_FROZEN, PAYMENT_RELEASED, CLAUSE_CONFIRMED, CLAUSE_REJECTED, ADJUDICATION_SUBMITTED
   ruleViolated?: string;
   sensorValue?: string;
@@ -44,6 +46,8 @@ export class AuditChainService {
           equipmentId: input.equipmentId,
           violationId: input.violationId,
           userId: input.userId,
+          environment: input.environment,
+          checkpointSignature: input.checkpointSignature,
           action: input.action,
           ruleViolated: input.ruleViolated,
           sensorValue: input.sensorValue,

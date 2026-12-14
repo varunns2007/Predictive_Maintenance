@@ -11,6 +11,7 @@ import { startTelemetrySimulator } from './services/telemetrySimulator';
 import { setWhatsAppPhoneNumber, getWhatsAppPhoneNumber, sendWhatsAppWarning } from './services/whatsappService';
 import { bootstrapManufacturingEnvironment } from './services/manufacturingBootstrap';
 import factoryRoutes from './routes/factoryRoutes';
+import simulatorRoutes from './routes/simulatorRoutes';
 import multer from 'multer';
 
 const app = express();
@@ -84,6 +85,7 @@ app.get('/api/equipment', async (req, res) => {
 });
 
 app.use('/api', factoryRoutes);
+app.use('/api', simulatorRoutes);
 
 // GET /api/passport/:equipmentId
 app.get('/api/passport/:equipmentId', async (req, res) => {
