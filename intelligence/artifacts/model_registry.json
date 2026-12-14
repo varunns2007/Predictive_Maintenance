@@ -1,0 +1,220 @@
+{
+  "generatedAt": "2026-12-14T17:24:22.786517+00:00",
+  "models": [
+    {
+      "modelName": "isolation_forest_mfg",
+      "modelType": "isolation_forest",
+      "version": "1.0.0",
+      "artifactPath": "isolation_forest_mfg.joblib",
+      "datasetName": "ai4i2020_industrial.csv (healthy baseline + anomaly eval)",
+      "featureSchema": [
+        "temperature_c",
+        "vibration_mms",
+        "rpm",
+        "torque",
+        "tool_wear",
+        "motor_current_a"
+      ],
+      "supportedEquipmentTypes": [
+        "CNC Machining Center",
+        "Robotic Assembly Cell",
+        "Automated Packaging Unit"
+      ],
+      "metrics": {
+        "precision": 0.9698,
+        "recall": 1.0,
+        "f1_score": 0.9847,
+        "false_alarm_rate": 0.0485,
+        "confusion_matrix": [
+          [
+            1451,
+            74
+          ],
+          [
+            0,
+            2378
+          ]
+        ],
+        "held_out_samples": 3903
+      },
+      "trainedAt": "2026-12-14T17:24:23.271342+00:00"
+    },
+    {
+      "modelName": "random_forest_ai4i",
+      "modelType": "random_forest",
+      "version": "1.0.0",
+      "artifactPath": "random_forest_ai4i.joblib",
+      "datasetName": "ai4i2020_industrial.csv",
+      "featureSchema": [
+        "air_temp_k",
+        "process_temp_k",
+        "rpm",
+        "torque",
+        "tool_wear",
+        "power_w"
+      ],
+      "supportedEquipmentTypes": [
+        "CNC Machining Center",
+        "Robotic Assembly Cell",
+        "Automated Packaging Unit"
+      ],
+      "metrics": {
+        "precision_weighted": 0.9369,
+        "recall_weighted": 0.9333,
+        "f1_weighted": 0.9327,
+        "false_alarm_rate": 0.0428,
+        "class_labels": [
+          "HDF",
+          "No Failure",
+          "OSF",
+          "PWF",
+          "TWF"
+        ],
+        "confusion_matrix": [
+          [
+            6,
+            12,
+            0,
+            0,
+            0
+          ],
+          [
+            1,
+            1095,
+            0,
+            7,
+            41
+          ],
+          [
+            0,
+            2,
+            21,
+            2,
+            6
+          ],
+          [
+            0,
+            10,
+            2,
+            151,
+            0
+          ],
+          [
+            0,
+            17,
+            0,
+            0,
+            127
+          ]
+        ],
+        "held_out_samples": 1500,
+        "calibration": "sigmoid (prefit validation split)"
+      },
+      "trainedAt": "2026-12-14T17:24:26.116451+00:00"
+    },
+    {
+      "modelName": "bearing_vibration_rf",
+      "modelType": "random_forest",
+      "version": "1.0.0",
+      "artifactPath": "bearing_vibration_rf.joblib",
+      "datasetName": "bearing_vibration_faults.csv",
+      "featureSchema": [
+        "vibration_rms",
+        "vibration_peak",
+        "crest_factor",
+        "kurtosis",
+        "temperature",
+        "rpm"
+      ],
+      "supportedEquipmentTypes": [
+        "Robotic Assembly Cell"
+      ],
+      "metrics": {
+        "precision_weighted": 0.8715,
+        "recall_weighted": 0.8722,
+        "f1_weighted": 0.8716,
+        "false_alarm_rate": 0.0,
+        "class_labels": [
+          "ball_fault",
+          "healthy",
+          "inner_race_fault",
+          "outer_race_fault"
+        ],
+        "confusion_matrix": [
+          [
+            63,
+            0,
+            21,
+            3
+          ],
+          [
+            0,
+            395,
+            0,
+            0
+          ],
+          [
+            19,
+            0,
+            73,
+            27
+          ],
+          [
+            1,
+            0,
+            21,
+            97
+          ]
+        ],
+        "held_out_samples": 720,
+        "calibration": "sigmoid (prefit validation split)"
+      },
+      "trainedAt": "2026-12-14T17:24:26.965755+00:00"
+    },
+    {
+      "modelName": "trajectory_horizon_rf",
+      "modelType": "degradation_forecaster",
+      "version": "1.0.0",
+      "artifactPath": "trajectory_horizon_rf.joblib",
+      "datasetName": "degradation_trajectories.csv (GroupShuffleSplit by trajectory_id)",
+      "featureSchema": [
+        "temperature",
+        "vibration",
+        "torque",
+        "rpm",
+        "tool_wear",
+        "motor_current",
+        "temp_mean_w5",
+        "vib_mean_w5",
+        "torque_mean_w5",
+        "temp_slope_w5",
+        "vib_slope_w5"
+      ],
+      "supportedEquipmentTypes": [
+        "CNC Machining Center",
+        "Robotic Assembly Cell",
+        "Automated Packaging Unit"
+      ],
+      "metrics": {
+        "precision": 0.9662,
+        "recall": 0.9397,
+        "f1_score": 0.9528,
+        "false_alarm_rate": 0.0121,
+        "avg_warning_lead_ticks": 9.79,
+        "confusion_matrix": [
+          [
+            977,
+            12
+          ],
+          [
+            22,
+            343
+          ]
+        ],
+        "held_out_samples": 1354,
+        "held_out_trajectories": 30
+      },
+      "trainedAt": "2026-12-14T17:24:28.050600+00:00"
+    }
+  ]
+}

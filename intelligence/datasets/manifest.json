@@ -1,0 +1,5 @@
+{
+  "ai4i2020_industrial": "ai4i2020_industrial.csv",
+  "bearing_vibration_faults": "bearing_vibration_faults.csv",
+  "degradation_trajectories": "degradation_trajectories.csv"
+}

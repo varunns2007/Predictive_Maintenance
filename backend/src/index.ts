@@ -12,6 +12,7 @@ import { setWhatsAppPhoneNumber, getWhatsAppPhoneNumber, sendWhatsAppWarning } f
 import { bootstrapManufacturingEnvironment } from './services/manufacturingBootstrap';
 import factoryRoutes from './routes/factoryRoutes';
 import simulatorRoutes from './routes/simulatorRoutes';
+import mlRoutes from './routes/mlRoutes';
 import multer from 'multer';
 
 const app = express();
@@ -86,6 +87,7 @@ app.get('/api/equipment', async (req, res) => {
 
 app.use('/api', factoryRoutes);
 app.use('/api', simulatorRoutes);
+app.use('/api', mlRoutes);
 
 // GET /api/passport/:equipmentId
 app.get('/api/passport/:equipmentId', async (req, res) => {
