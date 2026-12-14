@@ -9,6 +9,7 @@
     "start": "node dist/index.js",
     "test": "ts-node tests/clauseguard.regression.test.ts",
     "test:regression": "ts-node tests/clauseguard.regression.test.ts",
+    "test:all": "ts-node tests/clauseguard.regression.test.ts && ts-node tests/phase2.factory.test.ts && ts-node tests/phase3.simulator.test.ts && ts-node tests/phase4.ml_fallback.test.ts && ts-node tests/phase7.optimizer.test.ts && ts-node tests/phase9.verification.test.ts",
     "db:push": "prisma db push",
     "db:seed": "prisma db seed",
     "db:studio": "prisma studio"

@@ -158,8 +158,8 @@ export async function processAgenticQuery(
   if (
     queryLower.includes('work') ||
     queryLower.includes('outcome') ||
-    queryLower.includes('verif') ||
-    queryLower.includes('recover')
+    queryLower.includes('recover') ||
+    (queryLower.includes('verif') && !queryLower.includes('audit') && !queryLower.includes('chain') && !queryLower.includes('hash'))
   ) {
     const verifications = await prisma.outcomeVerification.findMany({
       orderBy: { createdAt: 'desc' },

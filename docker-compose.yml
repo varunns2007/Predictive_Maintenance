@@ -1,6 +1,26 @@
-version: '3.8'
-
 services:
+  intelligence:
+    build:
+      context: ./intelligence
+      dockerfile: Dockerfile
+    ports:
+      - "8000:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health')"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+  mosquitto:
+    image: eclipse-mosquitto:2
+    ports:
+      - "1883:1883"
+    volumes:
+      - ./mosquitto/config/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+      - mosquitto_data:/mosquitto/data
+    restart: unless-stopped
+
   backend:
     build:
       context: ./backend
@@ -9,10 +29,25 @@ services:
       - "5000:5000"
     environment:
       - PORT=5000
-      - DATABASE_URL=file:./dev.db
-      - JWT_SECRET=super-secret-enterprise-key-2026
+      - DATABASE_URL=file:/app/prisma/dev.db
+      - JWT_SECRET=${JWT_SECRET:-change-me-in-production}
+      - AUDIT_CHECKPOINT_SECRET=${AUDIT_CHECKPOINT_SECRET:-change-me-checkpoint-secret}
       - SIMULATOR_INTERVAL_MS=5000
-    restart: always
+      - INTELLIGENCE_SERVICE_URL=http://intelligence:8000
+      - MQTT_BROKER_URL=mqtt://mosquitto:1883
+    volumes:
+      - twinsense_db:/app/prisma
+    depends_on:
+      intelligence:
+        condition: service_healthy
+      mosquitto:
+        condition: service_started
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:5000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
 
   frontend:
     build:
@@ -21,5 +56,23 @@ services:
     ports:
       - "3000:3000"
     depends_on:
-      - backend
-    restart: always
+      backend:
+        condition: service_healthy
+    restart: unless-stopped
+
+  postgres:
+    image: postgres:16-alpine
+    profiles: ["postgres"]
+    environment:
+      - POSTGRES_DB=twinsense
+      - POSTGRES_USER=twinsense
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:-change-me-postgres}
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+volumes:
+  twinsense_db:
+  mosquitto_data:
+  postgres_data:
