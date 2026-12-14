@@ -14,6 +14,7 @@ import factoryRoutes from './routes/factoryRoutes';
 import simulatorRoutes from './routes/simulatorRoutes';
 import mlRoutes from './routes/mlRoutes';
 import productionRoutes from './routes/productionRoutes';
+import simulationRoutes from './routes/simulationRoutes';
 import multer from 'multer';
 
 const app = express();
@@ -90,6 +91,7 @@ app.use('/api', factoryRoutes);
 app.use('/api', simulatorRoutes);
 app.use('/api', mlRoutes);
 app.use('/api', productionRoutes);
+app.use('/api', simulationRoutes);
 
 // GET /api/passport/:equipmentId
 app.get('/api/passport/:equipmentId', async (req, res) => {

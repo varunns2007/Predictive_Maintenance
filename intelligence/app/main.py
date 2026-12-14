@@ -11,6 +11,7 @@ from pydantic import BaseModel, Field
 
 from app.ml_service import model_manager
 from app.production_graph import analyze_production_line
+from app.simpy_simulator import run_what_if_simulation
 
 app = FastAPI(
     title="TwinSense Industrial Intelligence Service",
@@ -38,6 +39,16 @@ class ProductionAnalyzeRequest(BaseModel):
     dependencies: List[Dict[str, Any]]
     windowSeconds: float = 3600.0
     qualityRatio: Optional[float] = 0.985
+
+
+class WhatIfSimulationRequest(BaseModel):
+    snapshot: Dict[str, Any]
+    targetEquipmentId: str
+    horizonHours: float = 8.0
+    replications: int = 5
+    seed: int = 20260401
+    scenarioKeys: Optional[List[str]] = None
+    params: Optional[Dict[str, Any]] = None
 
 
 @app.get("/health")
@@ -107,4 +118,17 @@ def production_analyze(req: ProductionAnalyzeRequest):
         dependencies=req.dependencies,
         window_seconds=req.windowSeconds,
         quality_ratio=req.qualityRatio,
+    )
+
+
+@app.post("/simulate/what-if")
+def simulate_what_if(req: WhatIfSimulationRequest):
+    return run_what_if_simulation(
+        snapshot=req.snapshot,
+        target_equipment_id=req.targetEquipmentId,
+        horizon_hours=req.horizonHours,
+        replications=req.replications,
+        seed=req.seed,
+        scenario_keys=req.scenarioKeys,
+        params=req.params,
     )
