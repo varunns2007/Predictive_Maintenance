@@ -10,6 +10,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
 from app.ml_service import model_manager
+from app.production_graph import analyze_production_line
 
 app = FastAPI(
     title="TwinSense Industrial Intelligence Service",
@@ -30,6 +31,13 @@ class TelemetryInput(BaseModel):
     equipmentType: str
     telemetry: Dict[str, Any]
     history: List[Dict[str, Any]] = Field(default_factory=list)
+
+
+class ProductionAnalyzeRequest(BaseModel):
+    machines: List[Dict[str, Any]]
+    dependencies: List[Dict[str, Any]]
+    windowSeconds: float = 3600.0
+    qualityRatio: Optional[float] = 0.985
 
 
 @app.get("/health")
@@ -90,3 +98,13 @@ def ml_analyze_machine(req: TelemetryInput):
         "classification": classification,
         "horizon": horizon,
     }
+
+
+@app.post("/production/analyze")
+def production_analyze(req: ProductionAnalyzeRequest):
+    return analyze_production_line(
+        machines=req.machines,
+        dependencies=req.dependencies,
+        window_seconds=req.windowSeconds,
+        quality_ratio=req.qualityRatio,
+    )

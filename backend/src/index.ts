@@ -13,6 +13,7 @@ import { bootstrapManufacturingEnvironment } from './services/manufacturingBoots
 import factoryRoutes from './routes/factoryRoutes';
 import simulatorRoutes from './routes/simulatorRoutes';
 import mlRoutes from './routes/mlRoutes';
+import productionRoutes from './routes/productionRoutes';
 import multer from 'multer';
 
 const app = express();
@@ -88,6 +89,7 @@ app.get('/api/equipment', async (req, res) => {
 app.use('/api', factoryRoutes);
 app.use('/api', simulatorRoutes);
 app.use('/api', mlRoutes);
+app.use('/api', productionRoutes);
 
 // GET /api/passport/:equipmentId
 app.get('/api/passport/:equipmentId', async (req, res) => {
