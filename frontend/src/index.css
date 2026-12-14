@@ -1,0 +1,60 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  body {
+    @apply bg-[#FFF9EB] text-[#2B0509] min-h-screen overflow-x-hidden;
+  }
+}
+
+/* Custom Scrollbars in Vanilla Custard & Bloodstone Theme */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+
+::-webkit-scrollbar-track {
+  background: #FFF9EB;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #C8D5D1;
+  border: 1px solid #9FB2AC;
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #5D0D18;
+}
+
+/* Leaflet Map Overrides in Vanilla Custard & Bloodstone Theme */
+.leaflet-container {
+  width: 100%;
+  height: 100%;
+  background: #FFF5DD !important;
+}
+
+.leaflet-popup-content-wrapper {
+  background: #FFF9EB !important;
+  color: #2B0509 !important;
+  border: 2px solid #5D0D18;
+  border-radius: 0.75rem !important;
+  box-shadow: 0 10px 25px rgba(93, 13, 24, 0.15);
+}
+
+.leaflet-popup-tip {
+  background: #FFF9EB !important;
+}
+
+.custard-card {
+  background: #FFFDF7;
+  border: 1px solid rgba(159, 178, 172, 0.35);
+  box-shadow: 0 4px 20px -2px rgba(93, 13, 24, 0.05);
+}
+
+.bloodstone-hero {
+  background: linear-gradient(135deg, #5D0D18 0%, #320409 100%);
+  color: #FFF9EB;
+  border: 1px solid #7A1422;
+}

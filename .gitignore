@@ -1,0 +1,14 @@
+node_modules/
+dist/
+build/
+.env
+.env.local
+*.db
+*.db-journal
+*.sqlite
+backend/prisma/backups/
+backend/uploads/
+intelligence/.venv/
+__pycache__/
+*.pyc
+.DS_Store

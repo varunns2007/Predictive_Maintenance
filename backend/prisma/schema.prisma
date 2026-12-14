@@ -1,0 +1,406 @@
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+model Role {
+  id          String   @id @default(uuid())
+  name        String   @unique // Site Supervisor, Safety Officer, Fleet Manager, Equipment Owner, Rental Company, Compliance Manager, Insurance Auditor, Finance Manager, System Administrator
+  description String?
+  users       User[]
+  createdAt   DateTime @default(now())
+}
+
+model User {
+  id        String   @id @default(uuid())
+  email     String   @unique
+  name      String
+  password  String
+  roleId    String
+  role      Role     @relation(fields: [roleId], references: [id])
+  avatar    String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  AuditLogs AuditLog[]
+}
+
+model Vendor {
+  id           String      @id @default(uuid())
+  name         String
+  code         String      @unique
+  contactEmail String
+  contactPhone String?
+  status       String      @default("Active")
+  equipments   Equipment[]
+  invoices     Invoice[]
+  createdAt    DateTime    @default(now())
+}
+
+model Operator {
+  id               String      @id @default(uuid())
+  name             String
+  badgeId          String      @unique
+  certification    String
+  licenseNumber    String?
+  safetyRating     Float       @default(4.9)
+  hoursWorked      Float       @default(1450.0)
+  overloadCount    Int         @default(0)
+  alarmIgnoreCount Int         @default(0)
+  fatigueIndex     Float       @default(12.5) // 0-100%
+  riskScore        Float       @default(15.0) // 0-100
+  complianceScore  Float       @default(96.5) // 0-100%
+  equipments       Equipment[]
+  telemetries      Telemetry[]
+  violations       Violation[]
+  createdAt        DateTime    @default(now())
+}
+
+model Location {
+  id         String      @id @default(uuid())
+  name       String
+  address    String?
+  lat        Float
+  lng        Float
+  equipments Equipment[]
+  createdAt  DateTime    @default(now())
+}
+
+model Equipment {
+  id               String              @id @default(uuid())
+  equipmentId      String              @unique // CRANE-MAX-101
+  name             String
+  type             String              @default("Tower Crane")
+  industry         String              @default("Construction & Heavy Infrastructure")
+  status           String              @default("Operational") // Operational, Warning, Critical, Maintenance, Shutdown
+  manufactureYear  Int                 @default(2024)
+  manufacturer     String              @default("Liebherr Heavy Duty Cranes")
+  model            String              @default("280 EC-H 12 Litronic")
+  boomLength       Float               @default(60.0) // meters
+  workingRadius    Float               @default(45.0) // meters
+  maxLoadLimit     Float               @default(10000.0) // kg (strictest contract rule)
+  loadChartJson    String?             // JSON load chart payload vs radius curve
+  passportId       String?             @unique // Permanent Digital Passport ID
+  certificatesJson String?             // Safety certificates JSON array
+  vendorId         String?
+  vendor           Vendor?             @relation(fields: [vendorId], references: [id])
+  operatorId       String?
+  operator         Operator?           @relation(fields: [operatorId], references: [id])
+  locationId       String?
+  location         Location?           @relation(fields: [locationId], references: [id])
+  
+  lat              Float               @default(12.9816)
+  lng              Float               @default(80.2552)
+  
+  currentRisk      Float               @default(18.5) // 0-100
+  complianceScore  Float               @default(96.8) // 0-100%
+  riskCategory     String              @default("Low") // Safe, Low, Medium, High, Critical
+
+  contracts        Contract[]
+  insurancePolicies InsurancePolicy[]
+  manufacturerRules ManufacturerRules[]
+  governmentRules  GovernmentRules[]
+  extractedClauses ExtractedClause[]
+  telemetries      Telemetry[]
+  violations       Violation[]
+  riskScores       RiskScore[]
+  complianceScores ComplianceScore[]
+  predictiveAIs    PredictiveAI[]
+  tamperingLogs    TamperingLog[]
+  paymentHolds     PaymentHold[]
+  invoices         Invoice[]
+  alerts           Alert[]
+
+  createdAt        DateTime            @default(now())
+  updatedAt        DateTime            @updatedAt
+}
+
+model Contract {
+  id             String            @id @default(uuid())
+  contractNumber String            @unique
+  title          String
+  equipmentId    String
+  equipment      Equipment         @relation(fields: [equipmentId], references: [id], onDelete: Cascade)
+  vendorName     String
+  startDate      DateTime
+  endDate        DateTime
+  pdfPath        String?
+  clauses        ExtractedClause[]
+  createdAt      DateTime          @default(now())
+}
+
+model InsurancePolicy {
+  id           String            @id @default(uuid())
+  policyNumber String            @unique
+  insurer      String
+  equipmentId  String
+  equipment    Equipment         @relation(fields: [equipmentId], references: [id], onDelete: Cascade)
+  maxCoverage  Float
+  validUntil   DateTime
+  pdfPath      String?
+  clauses      ExtractedClause[]
+  createdAt    DateTime          @default(now())
+}
+
+model ManufacturerRules {
+  id           String    @id @default(uuid())
+  equipmentId  String
+  equipment    Equipment @relation(fields: [equipmentId], references: [id], onDelete: Cascade)
+  maxLoad      Float     @default(12000.0) // 12 Tons
+  maxRadius    Float     @default(60.0)    // meters
+  maxWindSpeed Float     @default(55.0)    // km/h
+  rawText      String
+  createdAt    DateTime  @default(now())
+}
+
+model GovernmentRules {
+  id           String    @id @default(uuid())
+  equipmentId  String
+  equipment    Equipment @relation(fields: [equipmentId], references: [id], onDelete: Cascade)
+  maxLoad      Float     @default(11000.0) // 11 Tons
+  maxWindSpeed Float     @default(50.0)    // km/h
+  rawText      String
+  createdAt    DateTime  @default(now())
+}
+
+model ExtractedClause {
+  id                String           @id @default(uuid())
+  equipmentId       String
+  equipment         Equipment        @relation(fields: [equipmentId], references: [id], onDelete: Cascade)
+  contractId        String?
+  contract          Contract?        @relation(fields: [contractId], references: [id])
+  insurancePolicyId String?
+  insurancePolicy   InsurancePolicy? @relation(fields: [insurancePolicyId], references: [id])
+
+  category            String           // Max Load, Maximum Radius, Maximum Wind Speed, Operating Hours, Maintenance Interval, Emergency Rules
+  ruleJson            String
+  rawText             String
+  rawClauseText       String?          // Excerpt from contract
+  sourcePage          Int              @default(1)
+  parsedCondition     String?          // JSON: { metric, operator, threshold, unit }
+  confidenceScore     Float            @default(0.92) // 0.0 - 1.0
+  ambiguityFlag       Boolean          @default(false)
+  status              String           @default("confirmed") // pending_review, confirmed, rejected
+  version             Int              @default(1)
+  isStrict            Boolean          @default(true)
+  paymentHoldOnBreach Boolean          @default(true)
+
+  violations          Violation[]
+  createdAt           DateTime         @default(now())
+}
+
+model Telemetry {
+  id                  String    @id @default(uuid())
+  equipmentId         String
+  equipment           Equipment @relation(fields: [equipmentId], references: [id], onDelete: Cascade)
+  operatorId          String?
+  operator            Operator? @relation(fields: [operatorId], references: [id])
+  timestamp           DateTime  @default(now())
+  
+  // 19 Sensor Channels
+  lat                 Float
+  lng                 Float
+  weight              Float?    // Current Load kg
+  boomAngle           Float?    // degrees
+  workingRadius       Float?    // meters
+  hookHeight          Float?    // meters
+  hydraulicPressure   Float?    // PSI
+  motorTemperature    Float?    // Celsius
+  engineHours         Float?    // Hours
+  fuelLevel           Float?    // %
+  windSpeed           Float?    // km/h
+  outriggerStatus     String?   @default("DEPLOYED_LOCKED")
+  brakeStatus         String?   @default("ENGAGED_NORMAL")
+  wireRopeTension     Float?    // kN
+  swingAngle          Float?    // degrees
+  alarmStatus         String?   @default("NORMAL")
+  emergencyStopStatus String?   @default("NORMAL")
+  sensorHealth        Float?    @default(99.5)
+
+  violations          Violation[]
+  tamperingLogs       TamperingLog[]
+  createdAt           DateTime  @default(now())
+}
+
+model Violation {
+  id               String           @id @default(uuid())
+  equipmentId      String
+  equipment        Equipment        @relation(fields: [equipmentId], references: [id], onDelete: Cascade)
+  telemetryId      String?
+  telemetry        Telemetry?       @relation(fields: [telemetryId], references: [id])
+  clauseId         String?
+  clause           ExtractedClause? @relation(fields: [clauseId], references: [id])
+  operatorId       String?
+  operator         Operator?        @relation(fields: [operatorId], references: [id])
+
+  type             String           // Overload, Unsafe Radius, High Wind, Skipped Maintenance, Unauthorized Operator, Brake Failure, Sensor Tampering
+  severity         String           // Low, Medium, High, Critical
+  description      String
+  sensorValue      String
+  contractLimit    String           // Enforced Strictest Limit
+  strictestSource  String           @default("Rental Contract Clause")
+  riskScore        Float?           // Explainable score 0-100
+  riskFactors      String?          // JSON breakdown of risk factors
+  timestamp        DateTime         @default(now())
+
+  paymentHold      PaymentHold?
+  auditLogs        AuditLog[]
+  alerts           Alert[]
+
+  createdAt        DateTime         @default(now())
+}
+
+model PredictiveAI {
+  id                     String    @id @default(uuid())
+  equipmentId            String
+  equipment              Equipment @relation(fields: [equipmentId], references: [id], onDelete: Cascade)
+  overloadProbabilityPct Float     @default(94.0) // %
+  overloadWindowMins     Int       @default(20)   // minutes
+  hydraulicFailureDays   Float     @default(3.0)  // days
+  maintenanceRiskPct     Float     @default(15.0) // %
+  predictionSummary      String
+  timestamp              DateTime  @default(now())
+}
+
+model TamperingLog {
+  id           String     @id @default(uuid())
+  equipmentId  String
+  equipment    Equipment  @relation(fields: [equipmentId], references: [id], onDelete: Cascade)
+  telemetryId  String?
+  telemetry    Telemetry? @relation(fields: [telemetryId], references: [id])
+  anomalyType  String     // Sensor Disconnected, Fake GPS, Sensor Frozen, Alarm Override, Manual Log Deletion Attempt
+  severity     String     @default("High")
+  details      String
+  timestamp    DateTime   @default(now())
+}
+
+model RiskScore {
+  id                String    @id @default(uuid())
+  equipmentId       String
+  equipment         Equipment @relation(fields: [equipmentId], references: [id], onDelete: Cascade)
+  overallScore      Float     // 0-100
+  category          String    // Safe, Low, Medium, High, Critical
+  
+  machineRisk       Float     @default(12.0)
+  operatorRisk      Float     @default(10.0)
+  maintenanceRisk   Float     @default(15.0)
+  environmentalRisk Float     @default(8.0)
+  insuranceRisk     Float     @default(14.0)
+  contractRisk      Float     @default(11.0)
+  
+  timestamp         DateTime  @default(now())
+}
+
+model ComplianceScore {
+  id           String    @id @default(uuid())
+  equipmentId  String
+  equipment    Equipment @relation(fields: [equipmentId], references: [id], onDelete: Cascade)
+  scorePct     Float     // 0-100%
+  statusLabel  String    // Very Good, Acceptable, Unsafe
+  timestamp    DateTime  @default(now())
+}
+
+model Invoice {
+  id            String        @id @default(uuid())
+  invoiceNumber String        @unique
+  vendorId      String
+  vendor        Vendor        @relation(fields: [vendorId], references: [id])
+  equipmentId   String?
+  equipment     Equipment?    @relation(fields: [equipmentId], references: [id])
+  amount        Float
+  status        String        @default("Pending") // Pending, ON_HOLD, Under Review, Frozen, Approved, Released, Paid
+  issueDate     DateTime      @default(now())
+  dueDate       DateTime
+  
+  paymentHolds  PaymentHold[]
+  createdAt     DateTime      @default(now())
+}
+
+model PaymentHold {
+  id                    String                 @id @default(uuid())
+  invoiceId             String
+  invoice               Invoice                @relation(fields: [invoiceId], references: [id])
+  equipmentId           String
+  equipment             Equipment              @relation(fields: [equipmentId], references: [id])
+  violationId           String?                @unique
+  violation             Violation?             @relation(fields: [violationId], references: [id])
+  
+  status                String                 @default("Frozen") // ON_HOLD, Frozen, Under Review, Released, Upheld
+  reason                String
+  amount                Float
+  frozenAt              DateTime               @default(now())
+  releasedAt            DateTime?
+  reviewer              String?
+  adjudicationDecisions AdjudicationDecision[]
+
+  createdAt             DateTime               @default(now())
+}
+
+model AdjudicationDecision {
+  id            String      @id @default(uuid())
+  paymentHoldId String
+  paymentHold   PaymentHold @relation(fields: [paymentHoldId], references: [id], onDelete: Cascade)
+  reviewerId    String
+  decision      String      // UPHELD, RELEASED, MORE_EVIDENCE_REQUESTED
+  justification String
+  timestamp     DateTime    @default(now())
+}
+
+model AuditLog {
+  id           String     @id @default(uuid())
+  timestamp    DateTime   @default(now())
+  equipmentId  String?
+  violationId  String?
+  violation    Violation? @relation(fields: [violationId], references: [id])
+  userId       String?
+  user         User?      @relation(fields: [userId], references: [id])
+  
+  action       String     // TELEMETRY_INGEST, STRICTEST_VIOLATION_DETECTED, PAYMENT_FROZEN, PAYMENT_RELEASED, CLAUSE_CONFIRMED, CLAUSE_REJECTED, ADJUDICATION_SUBMITTED
+  ruleViolated String?
+  sensorValue  String?
+  operator     String?
+  location     String?
+  riskScore    Float?
+  detailsJson  String?
+
+  previousHash String?
+  currentHash  String?
+}
+
+model Alert {
+  id          String     @id @default(uuid())
+  equipmentId String
+  equipment   Equipment  @relation(fields: [equipmentId], references: [id])
+  violationId String?
+  violation   Violation? @relation(fields: [violationId], references: [id])
+  
+  escalationLevel String // OPERATOR, SUPERVISOR, SAFETY_OFFICER, FLEET_MANAGER, FINANCE, INSURANCE_COMPANY
+  channel         String // SMS, EMAIL, WHATSAPP, DASHBOARD, PUSH
+  message         String
+  recipient       String
+  status          String @default("Sent")
+  createdAt       DateTime @default(now())
+}
+
+model Notification {
+  id        String   @id @default(uuid())
+  title     String
+  message   String
+  type      String   @default("info")
+  read      Boolean  @default(false)
+  createdAt DateTime @default(now())
+}
+
+model Report {
+  id          String   @id @default(uuid())
+  title       String
+  type        String   // Insurance Audit, Compliance Summary, Predictive AI Risk, Financial Hold
+  generatedBy String
+  fileUrl     String?
+  summary     String
+  createdAt   DateTime @default(now())
+}

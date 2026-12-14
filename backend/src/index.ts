@@ -1,0 +1,293 @@
+import express from 'express';
+import cors from 'cors';
+import { ENV } from './config/env';
+import prisma from './db/client';
+import { evaluateCompliance } from './services/complianceEngine';
+import { processAgenticQuery } from './services/agenticAI';
+import { parseContractPDF } from './services/clauseParser';
+import { releasePaymentHold } from './services/financeGovernance';
+import { generateAuditPDFReport } from './services/reportGenerator';
+import { startTelemetrySimulator } from './services/telemetrySimulator';
+import { setWhatsAppPhoneNumber, getWhatsAppPhoneNumber, sendWhatsAppWarning } from './services/whatsappService';
+import multer from 'multer';
+
+const app = express();
+app.use(cors());
+app.use(express.json());
+
+const upload = multer({ dest: 'uploads/' });
+
+// Health check
+app.get('/api/health', (req, res) => {
+  res.json({ status: 'ok', title: 'AI-Powered Equipment Compliance & Risk Governance Platform API', timestamp: new Date() });
+});
+
+// GET & POST WhatsApp Settings
+app.get('/api/settings/whatsapp', (req, res) => {
+  res.json(getWhatsAppPhoneNumber());
+});
+
+app.post('/api/settings/whatsapp', async (req, res) => {
+  try {
+    const { phoneNumber, apiKey, sendTest } = req.body;
+    if (phoneNumber) setWhatsAppPhoneNumber(phoneNumber, apiKey);
+
+    if (sendTest) {
+      await sendWhatsAppWarning({
+        equipmentId: 'CRANE-MAX-101',
+        equipmentName: 'Titan Heavy Duty Tower Crane #101',
+        violationType: 'OVERLOAD TEST BREACH',
+        severity: 'CRITICAL',
+        sensorValue: '11,800 kg',
+        contractLimit: '10,000 kg (Strictest Limit)',
+        strictestSource: 'Rental Agreement Clause 4.1',
+        operatorName: 'Carlos Mendez',
+        timestamp: new Date().toISOString(),
+      });
+    }
+
+    res.json({ message: 'WhatsApp configuration updated successfully', ...getWhatsAppPhoneNumber() });
+  } catch (err: any) {
+    res.status(400).json({ error: err.message });
+  }
+});
+
+// GET /api/equipment
+app.get('/api/equipment', async (req, res) => {
+  try {
+    const equipment = await prisma.equipment.findMany({
+      include: {
+        vendor: true,
+        operator: true,
+        location: true,
+        extractedClauses: true,
+        manufacturerRules: true,
+        governmentRules: true,
+        telemetries: { orderBy: { timestamp: 'desc' }, take: 1 },
+      }
+    });
+    res.json(equipment);
+  } catch (err: any) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// GET /api/passport/:equipmentId
+app.get('/api/passport/:equipmentId', async (req, res) => {
+  try {
+    const { equipmentId } = req.params;
+    const equipment = await prisma.equipment.findFirst({
+      where: { OR: [{ equipmentId }, { id: equipmentId }] },
+      include: {
+        vendor: true,
+        operator: true,
+        location: true,
+        contracts: true,
+        insurancePolicies: true,
+        manufacturerRules: true,
+        governmentRules: true,
+        extractedClauses: true,
+        violations: { orderBy: { timestamp: 'desc' }, take: 10 },
+        predictiveAIs: { orderBy: { timestamp: 'desc' }, take: 1 },
+        tamperingLogs: { orderBy: { timestamp: 'desc' }, take: 5 },
+      }
+    });
+
+    if (!equipment) return res.status(404).json({ error: 'Equipment not found' });
+    res.json(equipment);
+  } catch (err: any) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// GET /api/operators
+app.get('/api/operators', async (req, res) => {
+  try {
+    const operators = await prisma.operator.findMany({
+      orderBy: { riskScore: 'desc' },
+    });
+    res.json(operators);
+  } catch (err: any) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// GET /api/predictive/:equipmentId
+app.get('/api/predictive/:equipmentId', async (req, res) => {
+  try {
+    const { equipmentId } = req.params;
+    const predictions = await prisma.predictiveAI.findMany({
+      where: {
+        equipment: { OR: [{ equipmentId }, { id: equipmentId }] }
+      },
+      orderBy: { timestamp: 'desc' },
+      take: 5,
+    });
+    res.json(predictions);
+  } catch (err: any) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// GET /api/telemetry
+app.get('/api/telemetry', async (req, res) => {
+  try {
+    const limit = parseInt(req.query.limit as string) || 50;
+    const telemetries = await prisma.telemetry.findMany({
+      orderBy: { timestamp: 'desc' },
+      take: limit,
+      include: { equipment: true, operator: true }
+    });
+    res.json(telemetries);
+  } catch (err: any) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// POST /api/telemetry
+app.post('/api/telemetry', async (req, res) => {
+  try {
+    const result = await evaluateCompliance(req.body);
+    res.status(201).json(result);
+  } catch (err: any) {
+    res.status(400).json({ error: err.message });
+  }
+});
+
+// GET /api/violations
+app.get('/api/violations', async (req, res) => {
+  try {
+    const violations = await prisma.violation.findMany({
+      orderBy: { timestamp: 'desc' },
+      take: 100,
+      include: { equipment: true, operator: true, clause: true }
+    });
+    res.json(violations);
+  } catch (err: any) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// GET /api/payments
+app.get('/api/payments', async (req, res) => {
+  try {
+    const invoices = await prisma.invoice.findMany({
+      include: { vendor: true, equipment: true, paymentHolds: true },
+      orderBy: { issueDate: 'desc' }
+    });
+
+    const paymentHolds = await prisma.paymentHold.findMany({
+      include: { invoice: { include: { vendor: true } }, equipment: true, violation: true },
+      orderBy: { frozenAt: 'desc' }
+    });
+
+    res.json({ invoices, paymentHolds });
+  } catch (err: any) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// POST /api/payments/release
+app.post('/api/payments/release', async (req, res) => {
+  try {
+    const { holdId, reviewer, notes } = req.body;
+    const result = await releasePaymentHold(holdId, reviewer || 'Finance Manager', notes);
+    res.json({ message: 'Payment hold released successfully', hold: result });
+  } catch (err: any) {
+    res.status(400).json({ error: err.message });
+  }
+});
+
+// GET /api/audit-logs
+app.get('/api/audit-logs', async (req, res) => {
+  try {
+    const logs = await prisma.auditLog.findMany({
+      orderBy: { timestamp: 'desc' },
+      take: 100,
+      include: { violation: true }
+    });
+    res.json(logs);
+  } catch (err: any) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// POST /api/contracts/upload
+app.post('/api/contracts/upload', upload.single('contractPdf'), async (req, res) => {
+  try {
+    const { equipmentId, docType, title, vendorName, simulatedText } = req.body;
+    const result = await parseContractPDF({
+      equipmentId,
+      docType: docType || 'Contract',
+      title: title || 'Equipment Lease Contract',
+      vendorName: vendorName || 'Titan Heavy Machinery Rentals',
+      simulatedText,
+    });
+    res.status(201).json(result);
+  } catch (err: any) {
+    res.status(400).json({ error: err.message });
+  }
+});
+
+import { getClauses, confirmClause, rejectClause } from './controllers/clauseController';
+import { adjudicatePayment, verifyAuditChain } from './controllers/financeController';
+
+// GET & POST Clauses (HITL Workflow)
+app.get('/api/clauses', getClauses);
+app.post('/api/clauses/:id/confirm', confirmClause);
+app.post('/api/clauses/:id/reject', rejectClause);
+
+// POST Payment Adjudication
+app.post('/api/payments/:id/adjudicate', adjudicatePayment);
+
+// GET Audit Chain SHA-256 Verification
+app.get('/api/audit/verify', verifyAuditChain);
+
+// POST /api/agentic-ai/query
+app.post('/api/agentic-ai/query', async (req, res) => {
+  try {
+    const { prompt } = req.body;
+    const response = await processAgenticQuery(prompt);
+    res.json(response);
+  } catch (err: any) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// GET & POST Reports
+app.get('/api/reports', async (req, res) => {
+  try {
+    const reports = await prisma.report.findMany({ orderBy: { createdAt: 'desc' } });
+    res.json(reports);
+  } catch (err: any) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.post('/api/reports/generate', async (req, res) => {
+  try {
+    const { title, type, generatedBy } = req.body;
+    const report = await generateAuditPDFReport(title, type, generatedBy);
+    res.status(201).json(report);
+  } catch (err: any) {
+    res.status(400).json({ error: err.message });
+  }
+});
+
+// GET Notifications
+app.get('/api/notifications', async (req, res) => {
+  try {
+    const notifications = await prisma.notification.findMany({
+      orderBy: { createdAt: 'desc' },
+      take: 20
+    });
+    res.json(notifications);
+  } catch (err: any) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.listen(ENV.PORT, () => {
+  console.log(`⚡ AI-Powered Compliance Engine API running on http://localhost:${ENV.PORT}`);
+  startTelemetrySimulator();
+});
