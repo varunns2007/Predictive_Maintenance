@@ -80,14 +80,22 @@ function validateScenarioCompliance(
 
   // 3. Maintenance & Insurance restriction: delaying maintenance under elevated failure probability violates OEM warranty & safety policy
   const failProb = Number(targetMachine.predictedFailureProb || 0);
-  if (scenario.scenarioKey === 'DELAY_MAINTENANCE' && (failProb >= 0.40 || targetMachine.currentRisk >= 55)) {
+  const currentOpStatus = String(targetMachine.operatingStatus || 'NORMAL').toUpperCase();
+  const currentHealth = Number(targetMachine.healthScore ?? 100);
+
+  if (currentOpStatus === 'BREAKDOWN' && ['CONTINUE_NORMAL', 'DELAY_MAINTENANCE', 'REDUCE_SPEED'].includes(scenario.scenarioKey)) {
     breaches.push(
-      `Maintenance/Insurance restriction: delaying maintenance with ${(failProb * 100).toFixed(1)}% failure risk exceeds OEM & OSHA threshold.`
+      `Equipment state gate: ${scenario.scenarioKey} cannot be executed while machine is in BREAKDOWN state.`
     );
   }
-  if (scenario.scenarioKey === 'CONTINUE_NORMAL' && (failProb >= 0.65 || proj.operatingStatus === 'CRITICAL')) {
+  if (scenario.scenarioKey === 'DELAY_MAINTENANCE' && (failProb >= 0.40 || targetMachine.currentRisk >= 55 || currentHealth < 65)) {
     breaches.push(
-      `Safety & SLA gate: continuing unmitigated operation at ${(failProb * 100).toFixed(1)}% failure probability risks critical threshold breach.`
+      `Maintenance/Insurance restriction: delaying maintenance with ${(failProb * 100).toFixed(1)}% failure risk / ${currentHealth}% health exceeds OEM & OSHA threshold.`
+    );
+  }
+  if (scenario.scenarioKey === 'CONTINUE_NORMAL' && (failProb >= 0.55 || proj.operatingStatus === 'CRITICAL' || currentHealth < 60 || currentOpStatus === 'CRITICAL')) {
+    breaches.push(
+      `Safety & SLA gate: continuing unmitigated operation at ${(failProb * 100).toFixed(1)}% failure probability (${currentHealth}% health) risks critical threshold breach.`
     );
   }
 
@@ -191,6 +199,8 @@ export async function runWhatIfAndOptimize(params: {
       currentCycleTimeSec: twin?.currentCycleTimeSec || eq.nominalCycleTimeSec || 36,
       bufferCapacity: eq.bufferCapacity ?? 15,
       queueSize: twin?.queueSize ?? eq.currentQueueSize,
+      operatingStatus: twin?.operatingStatus || eq.status.toUpperCase(),
+      healthScore: eq.healthScore,
       currentRisk: twin?.governanceRiskScore ?? eq.currentRisk,
       predictedFailureProb: twin?.predictedFailureProb ?? 0.08,
       maintenanceDurationMins: eq.maintenanceDurationMins,

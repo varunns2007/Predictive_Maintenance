@@ -1,5 +1,7 @@
 import express from 'express';
+import http from 'http';
 import cors from 'cors';
+import { Server as SocketIOServer } from 'socket.io';
 import { ENV } from './config/env';
 import prisma from './db/client';
 import { evaluateCompliance } from './services/complianceEngine';
@@ -7,14 +9,18 @@ import { processAgenticQuery } from './services/agenticAI';
 import { parseContractPDF } from './services/clauseParser';
 import { releasePaymentHold } from './services/financeGovernance';
 import { generateAuditPDFReport } from './services/reportGenerator';
-import { startTelemetrySimulator } from './services/telemetrySimulator';
+import { registerTwinBroadcastHook, startTelemetrySimulator } from './services/telemetrySimulator';
 import { setWhatsAppPhoneNumber, getWhatsAppPhoneNumber, sendWhatsAppWarning } from './services/whatsappService';
 import { bootstrapManufacturingEnvironment } from './services/manufacturingBootstrap';
+import { startMqttBridge } from './services/mqttIngestionService';
+import { syncModelRegistryMetadata } from './services/intelligenceClient';
 import factoryRoutes from './routes/factoryRoutes';
 import simulatorRoutes from './routes/simulatorRoutes';
 import mlRoutes from './routes/mlRoutes';
 import productionRoutes from './routes/productionRoutes';
 import simulationRoutes from './routes/simulationRoutes';
+import verificationRoutes from './routes/verificationRoutes';
+import digitalTwinRoutes from './routes/digitalTwinRoutes';
 import multer from 'multer';
 
 const app = express();
@@ -92,6 +98,8 @@ app.use('/api', simulatorRoutes);
 app.use('/api', mlRoutes);
 app.use('/api', productionRoutes);
 app.use('/api', simulationRoutes);
+app.use('/api', verificationRoutes);
+app.use('/api', digitalTwinRoutes);
 
 // GET /api/passport/:equipmentId
 app.get('/api/passport/:equipmentId', async (req, res) => {
@@ -309,18 +317,33 @@ app.get('/api/notifications', async (req, res) => {
   }
 });
 
-export { app };
+const httpServer = http.createServer(app);
+const io = new SocketIOServer(httpServer, {
+  cors: { origin: '*', methods: ['GET', 'POST'] },
+});
+
+io.on('connection', (socket) => {
+  socket.emit('twin:connected', { status: 'connected', timestamp: new Date().toISOString() });
+});
+
+registerTwinBroadcastHook((payload) => {
+  io.emit('twin:sync', payload);
+});
+
+export { app, httpServer, io };
 
 if (require.main === module) {
   bootstrapManufacturingEnvironment()
-    .then(() => {
-      app.listen(ENV.PORT, () => {
-        console.log(`⚡ TwinSense + CLAUSEGUARD API running on http://localhost:${ENV.PORT}`);
+    .then(async () => {
+      await syncModelRegistryMetadata();
+      startMqttBridge();
+      httpServer.listen(ENV.PORT, () => {
+        console.log(`⚡ TwinSense Industrial Digital Twin & CLAUSEGUARD API running on http://localhost:${ENV.PORT}`);
         startTelemetrySimulator();
       });
     })
     .catch((err) => {
-      console.error('Failed to bootstrap manufacturing environment:', err);
+      console.error('Failed to bootstrap TwinSense environment:', err);
       process.exit(1);
     });
 }

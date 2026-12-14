@@ -31,11 +31,15 @@ export class AuditChainService {
       });
 
       const previousHash = latestEntry?.currentHash || GENESIS_HASH;
-      const timestamp = new Date();
+      const nowMs = Date.now();
+      const monotonicMs = latestEntry
+        ? Math.max(nowMs, new Date(latestEntry.timestamp).getTime() + 1)
+        : nowMs;
+      const timestamp = new Date(monotonicMs);
       const tempId = crypto.randomUUID();
 
-      // 2. Compute SHA-256 hash of payload + previousHash
-      const hashData = `${tempId}|${timestamp.toISOString()}|${input.action}|${input.ruleViolated || ''}|${input.sensorValue || ''}|${input.riskScore || ''}|${input.detailsJson || ''}|${previousHash}`;
+      // 2. Compute deterministic SHA-256 hash of payload + previousHash
+      const hashData = `${tempId}|${timestamp.toISOString()}|${input.action}|${input.ruleViolated || ''}|${input.sensorValue || ''}|${input.riskScore ?? ''}|${input.detailsJson || ''}|${previousHash}`;
       const currentHash = crypto.createHash('sha256').update(hashData).digest('hex');
 
       // 3. Save entry to DB
@@ -92,7 +96,7 @@ export class AuditChainService {
       }
 
       // Recalculate current hash
-      const hashData = `${log.id}|${new Date(log.timestamp).toISOString()}|${log.action}|${log.ruleViolated || ''}|${log.sensorValue || ''}|${log.riskScore || ''}|${log.detailsJson || ''}|${log.previousHash || ''}`;
+      const hashData = `${log.id}|${new Date(log.timestamp).toISOString()}|${log.action}|${log.ruleViolated || ''}|${log.sensorValue || ''}|${log.riskScore ?? ''}|${log.detailsJson || ''}|${log.previousHash || ''}`;
       const recalculatedHash = crypto.createHash('sha256').update(hashData).digest('hex');
 
       if (log.currentHash && log.currentHash !== recalculatedHash) {
