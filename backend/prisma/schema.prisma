@@ -72,10 +72,11 @@ model Location {
 
 model Equipment {
   id               String              @id @default(uuid())
-  equipmentId      String              @unique // CRANE-MAX-101
+  equipmentId      String              @unique // CRANE-MAX-101, CNC-001, ASM-001, PKG-001
   name             String
   type             String              @default("Tower Crane")
   industry         String              @default("Construction & Heavy Infrastructure")
+  environment      String              @default("heavy-equipment") // manufacturing | heavy-equipment
   status           String              @default("Operational") // Operational, Warning, Critical, Maintenance, Shutdown
   manufactureYear  Int                 @default(2024)
   manufacturer     String              @default("Liebherr Heavy Duty Cranes")
@@ -92,6 +93,22 @@ model Equipment {
   operator         Operator?           @relation(fields: [operatorId], references: [id])
   locationId       String?
   location         Location?           @relation(fields: [locationId], references: [id])
+
+  // Manufacturing & Registry Extensions
+  productionLineId         String?
+  productionLine           ProductionLine? @relation(fields: [productionLineId], references: [id])
+  stationOrder             Int?
+  nominalCapacityPerHour   Float?
+  nominalCycleTimeSec      Float?
+  bufferCapacity           Int?
+  currentQueueSize         Int                 @default(0)
+  healthScore              Float               @default(96.0) // 0-100 (separate from compliance & governance risk)
+  maintenanceCostUsd       Float               @default(1500.0)
+  maintenanceDurationMins  Int                 @default(30)
+  compatibleModelTypes     String?             // JSON array of supported ML model keys
+  operatingConstraintsJson String?             // JSON operating limits and envelopes
+  maintenanceSpecJson      String?             // JSON maintenance rules
+  alternativeResourceIds   String?             // JSON array of compatible backup resources
   
   lat              Float               @default(12.9816)
   lng              Float               @default(80.2552)
@@ -114,6 +131,16 @@ model Equipment {
   paymentHolds     PaymentHold[]
   invoices         Invoice[]
   alerts           Alert[]
+  sensorDefinitions    SensorDefinition[]
+  digitalTwinState     DigitalTwinState?
+  productionMetrics    ProductionMetric[]
+  faultEvents          FaultEvent[]
+  predictionRecords    PredictionRecord[]
+  upstreamDeps         MachineDependency[]   @relation("UpstreamMachine")
+  downstreamDeps       MachineDependency[]   @relation("DownstreamMachine")
+  recommendations      Recommendation[]
+  maintenanceActions   MaintenanceAction[]
+  outcomeVerifications OutcomeVerification[]
 
   createdAt        DateTime            @default(now())
   updatedAt        DateTime            @updatedAt
@@ -220,6 +247,23 @@ model Telemetry {
   alarmStatus         String?   @default("NORMAL")
   emergencyStopStatus String?   @default("NORMAL")
   sensorHealth        Float?    @default(99.5)
+
+  // TwinSense Manufacturing Telemetry Channels
+  environment         String    @default("heavy-equipment")
+  dataSource          String    @default("VIRTUAL_SIM") // VIRTUAL_SIM | PHYSICAL_MQTT | MANUAL_API
+  simulationTick      Int?
+  simulationClockIso  String?
+  rpm                 Float?
+  torque              Float?
+  vibration           Float?
+  toolWear            Float?
+  motorCurrent        Float?
+  cycleTimeSec        Float?
+  productionCount     Int?
+  queueSize           Int?
+  energyKwh           Float?
+  operatingStatus     String?   // NORMAL | WARNING | CRITICAL | MAINTENANCE | BREAKDOWN | BLOCKED | STARVED
+  isStale             Boolean   @default(false)
 
   violations          Violation[]
   tamperingLogs       TamperingLog[]
@@ -369,6 +413,8 @@ model AuditLog {
 
   previousHash String?
   currentHash  String?
+  environment  String?
+  checkpointSignature String?
 }
 
 model Alert {
@@ -403,4 +449,276 @@ model Report {
   fileUrl     String?
   summary     String
   createdAt   DateTime @default(now())
+}
+
+// ==================== TWINSENSE INDUSTRIAL DIGITAL TWIN MODELS ====================
+
+model Factory {
+  id              String           @id @default(uuid())
+  code            String           @unique
+  name            String
+  industry        String
+  location        String
+  description     String?
+  isDefault       Boolean          @default(false)
+  productionLines ProductionLine[]
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+}
+
+model ProductionLine {
+  id                      String              @id @default(uuid())
+  factoryId               String
+  factory                 Factory             @relation(fields: [factoryId], references: [id], onDelete: Cascade)
+  code                    String              @unique
+  name                    String
+  targetThroughputPerHour Float               @default(100.0)
+  status                  String              @default("Operational")
+  equipments              Equipment[]
+  dependencies            MachineDependency[]
+  productionMetrics       ProductionMetric[]
+  simulationRuns          SimulationRun[]
+  createdAt               DateTime            @default(now())
+  updatedAt               DateTime            @updatedAt
+}
+
+model MachineDependency {
+  id                    String         @id @default(uuid())
+  productionLineId      String
+  productionLine        ProductionLine @relation(fields: [productionLineId], references: [id], onDelete: Cascade)
+  upstreamEquipmentId   String
+  upstreamEquipment     Equipment      @relation("UpstreamMachine", fields: [upstreamEquipmentId], references: [id], onDelete: Cascade)
+  downstreamEquipmentId String
+  downstreamEquipment   Equipment      @relation("DownstreamMachine", fields: [downstreamEquipmentId], references: [id], onDelete: Cascade)
+  dependencyType        String         @default("SERIAL") // SERIAL | PARALLEL | SHARED_BUFFER
+  bufferCapacity        Int            @default(15)
+  currentWip            Int            @default(0)
+  isCriticalPath        Boolean        @default(true)
+  createdAt             DateTime       @default(now())
+
+  @@unique([productionLineId, upstreamEquipmentId, downstreamEquipmentId])
+}
+
+model SensorDefinition {
+  id           String    @id @default(uuid())
+  equipmentId  String
+  equipment    Equipment @relation(fields: [equipmentId], references: [id], onDelete: Cascade)
+  metricKey    String
+  label        String
+  unit         String
+  minNormal    Float?
+  maxNormal    Float?
+  warningHigh  Float?
+  criticalHigh Float?
+  warningLow   Float?
+  criticalLow  Float?
+  sourceType   String    @default("VIRTUAL_SIM")
+  createdAt    DateTime  @default(now())
+
+  @@unique([equipmentId, metricKey])
+}
+
+model DigitalTwinState {
+  id                        String    @id @default(uuid())
+  equipmentId               String    @unique
+  equipment                 Equipment @relation(fields: [equipmentId], references: [id], onDelete: Cascade)
+  environment               String    @default("manufacturing")
+  operatingStatus           String    @default("NORMAL")
+  healthScore               Float     @default(96.0)
+  predictedFailureProb      Float?
+  complianceScore           Float     @default(98.0)
+  governanceRiskScore       Float     @default(12.0)
+  effectiveCapacityPerHour  Float     @default(100.0)
+  nominalCapacityPerHour    Float     @default(100.0)
+  currentCycleTimeSec       Float     @default(36.0)
+  queueSize                 Int       @default(0)
+  wipCount                  Int       @default(0)
+  isBottleneck              Boolean   @default(false)
+  bottleneckReason          String?
+  latestTelemetryJson       String?
+  complianceConstraintsJson String?
+  dependenciesJson          String?
+  predictionHistoryJson     String?
+  dataSource                String    @default("VIRTUAL_SIM")
+  simulationClock           String?
+  lastSyncAt                DateTime  @default(now())
+  version                   Int       @default(1)
+  updatedAt                 DateTime  @updatedAt
+}
+
+model ProductionMetric {
+  id                      String         @id @default(uuid())
+  productionLineId        String
+  productionLine          ProductionLine @relation(fields: [productionLineId], references: [id], onDelete: Cascade)
+  equipmentId             String?
+  equipment               Equipment?     @relation(fields: [equipmentId], references: [id], onDelete: SetNull)
+  simulationTick          Int?
+  throughputPerHour       Float
+  nominalThroughputPerHour Float
+  cycleTimeSec            Float
+  utilizationPct          Float
+  queueLength             Int
+  wip                     Int
+  blockingDurationSec     Float          @default(0)
+  starvationDurationSec   Float          @default(0)
+  downtimeSec             Float          @default(0)
+  productionLossUnits     Float          @default(0)
+  oeePct                  Float?
+  bottleneckEquipmentCode String?
+  isRootConstraint        Boolean        @default(false)
+  affectedUpstreamJson    String?
+  affectedDownstreamJson  String?
+  timestamp               DateTime       @default(now())
+}
+
+model FaultEvent {
+  id                  String    @id @default(uuid())
+  equipmentId         String
+  equipment           Equipment @relation(fields: [equipmentId], references: [id], onDelete: Cascade)
+  faultType           String
+  severity            String    @default("Warning")
+  source              String    @default("SIMULATOR_INJECTED") // SIMULATOR_INJECTED | DEGRADATION_TRAJECTORY | PHYSICAL_SENSOR
+  isHiddenGroundTruth Boolean   @default(false)
+  details             String
+  active              Boolean   @default(true)
+  startedAt           DateTime  @default(now())
+  resolvedAt          DateTime?
+}
+
+model ModelMetadata {
+  id                          String             @id @default(uuid())
+  modelName                   String
+  modelType                   String             // isolation_forest | random_forest | degradation_forecaster
+  version                     String
+  artifactPath                String
+  featureSchemaJson           String
+  metricsJson                 String
+  supportedEquipmentTypesJson String
+  datasetName                 String
+  isActive                    Boolean            @default(true)
+  trainedAt                   DateTime           @default(now())
+  predictions                 PredictionRecord[]
+
+  @@unique([modelName, version])
+}
+
+model PredictionRecord {
+  id                       String         @id @default(uuid())
+  equipmentId              String
+  equipment                Equipment      @relation(fields: [equipmentId], references: [id], onDelete: Cascade)
+  modelMetadataId          String?
+  modelMetadata            ModelMetadata? @relation(fields: [modelMetadataId], references: [id], onDelete: SetNull)
+  modelVersion             String
+  status                   String         @default("AVAILABLE") // AVAILABLE | UNAVAILABLE
+  sourceType               String         @default("MODEL_DERIVED") // MODEL_DERIVED | RULE_DERIVED | SIMULATED | UNAVAILABLE
+  anomalyScore             Float?
+  isAnomaly                Boolean        @default(false)
+  failureProbability       Float?
+  predictedFailureType     String?
+  confidence               Float?
+  uncertaintyNote          String?
+  featureContributionsJson String?
+  explainabilitySummary    String?
+  horizonSummary           String?
+  timestamp                DateTime       @default(now())
+}
+
+model SimulationRun {
+  id                String           @id @default(uuid())
+  productionLineId  String
+  productionLine    ProductionLine   @relation(fields: [productionLineId], references: [id], onDelete: Cascade)
+  snapshotVersion   Int
+  snapshotJson      String
+  seed              Int
+  horizonHours      Float
+  targetEquipmentId String?
+  status            String           @default("COMPLETED")
+  createdAt         DateTime         @default(now())
+  scenarios         ScenarioResult[]
+  recommendations   Recommendation[]
+}
+
+model ScenarioResult {
+  id                   String           @id @default(uuid())
+  simulationRunId      String
+  simulationRun        SimulationRun    @relation(fields: [simulationRunId], references: [id], onDelete: Cascade)
+  scenarioKey          String
+  scenarioLabel        String
+  assumptionsJson      String
+  replications         Int              @default(5)
+  throughputMean       Float
+  throughputMin        Float
+  throughputMax        Float
+  productionOutputMean Float
+  downtimeHoursMean    Float
+  downtimeHoursMax     Float
+  estimatedCostUsd     Float
+  costMinUsd           Float
+  costMaxUsd           Float
+  machineRiskAfter     Float
+  isCompliant          Boolean          @default(true)
+  complianceSummary    String
+  rejectionReason      String?
+  compositeScore       Float            @default(0)
+  rank                 Int?
+  isRecommended        Boolean          @default(false)
+  explanation          String
+  createdAt            DateTime         @default(now())
+  recommendations      Recommendation[]
+}
+
+model Recommendation {
+  id               String         @id @default(uuid())
+  simulationRunId  String
+  simulationRun    SimulationRun  @relation(fields: [simulationRunId], references: [id], onDelete: Cascade)
+  scenarioResultId String
+  scenarioResult   ScenarioResult @relation(fields: [scenarioResultId], references: [id], onDelete: Cascade)
+  equipmentId      String
+  equipment        Equipment      @relation(fields: [equipmentId], references: [id], onDelete: Cascade)
+  title            String
+  actionType       String
+  rationale        String
+  tradeOffs        String
+  status           String         @default("PENDING_APPROVAL") // PENDING_APPROVAL | APPROVED | REJECTED | EXECUTED
+  approvedBy       String?
+  approvedAt       DateTime?
+  executedAt       DateTime?
+  createdAt        DateTime       @default(now())
+  maintenanceActions MaintenanceAction[]
+}
+
+model MaintenanceAction {
+  id                   String               @id @default(uuid())
+  equipmentId          String
+  equipment            Equipment            @relation(fields: [equipmentId], references: [id], onDelete: Cascade)
+  recommendationId     String?
+  recommendation       Recommendation?      @relation(fields: [recommendationId], references: [id], onDelete: SetNull)
+  actionType           String
+  description          String
+  scheduledDurationMins Int
+  estimatedCostUsd     Float
+  status               String               @default("PLANNED") // PLANNED | IN_PROGRESS | COMPLETED | CANCELLED
+  isSimulatedExecution Boolean              @default(true)
+  baselineSnapshotJson String?
+  startedAt            DateTime             @default(now())
+  completedAt          DateTime?
+  createdAt            DateTime             @default(now())
+  outcomeVerification  OutcomeVerification?
+}
+
+model OutcomeVerification {
+  id                    String            @id @default(uuid())
+  maintenanceActionId   String            @unique
+  maintenanceAction     MaintenanceAction @relation(fields: [maintenanceActionId], references: [id], onDelete: Cascade)
+  equipmentId           String
+  equipment             Equipment         @relation(fields: [equipmentId], references: [id], onDelete: Cascade)
+  observationWindowMins Int               @default(15)
+  tolerancePct          Float             @default(10.0)
+  baselineMetricsJson   String
+  predictedMetricsJson  String
+  observedMetricsJson   String?
+  verificationStatus    String            @default("PENDING") // PENDING | SUCCESSFUL | UNSUCCESSFUL | INCONCLUSIVE
+  evidenceSummary       String
+  verifiedAt            DateTime?
+  createdAt             DateTime          @default(now())
 }

@@ -1,4 +1,5 @@
 import { PrismaClient } from '@prisma/client';
+import { bootstrapManufacturingEnvironment } from '../src/services/manufacturingBootstrap';
 
 const prisma = new PrismaClient();
 
@@ -407,7 +408,9 @@ async function main() {
     ]
   });
 
-  console.log('✅ Enterprise Seed for AI-Powered Compliance Platform Completed Successfully!');
+  await bootstrapManufacturingEnvironment();
+
+  console.log('✅ Enterprise Seed for TwinSense & CLAUSEGUARD Governance Platform Completed Successfully!');
 }
 
 main()

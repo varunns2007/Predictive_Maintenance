@@ -5,8 +5,8 @@ import path from 'node:path';
 
 // Copy baseline DB to an isolated regression test DB before importing Prisma/app
 const prismaDir = path.resolve(__dirname, '../prisma');
-const sourceDb = path.join(prismaDir, 'backups', 'dev.db.clauseguard.bak');
-const fallbackDb = path.join(prismaDir, 'dev.db');
+const sourceDb = path.join(prismaDir, 'dev.db');
+const fallbackDb = path.join(prismaDir, 'backups', 'dev.db.clauseguard.bak');
 const testDbPath = path.join(prismaDir, `regression-test-${Date.now()}.db`);
 
 fs.copyFileSync(fs.existsSync(sourceDb) ? sourceDb : fallbackDb, testDbPath);

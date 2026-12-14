@@ -9,6 +9,8 @@ import { releasePaymentHold } from './services/financeGovernance';
 import { generateAuditPDFReport } from './services/reportGenerator';
 import { startTelemetrySimulator } from './services/telemetrySimulator';
 import { setWhatsAppPhoneNumber, getWhatsAppPhoneNumber, sendWhatsAppWarning } from './services/whatsappService';
+import { bootstrapManufacturingEnvironment } from './services/manufacturingBootstrap';
+import factoryRoutes from './routes/factoryRoutes';
 import multer from 'multer';
 
 const app = express();
@@ -55,11 +57,20 @@ app.post('/api/settings/whatsapp', async (req, res) => {
 // GET /api/equipment
 app.get('/api/equipment', async (req, res) => {
   try {
+    const environment = req.query.environment as string | undefined;
+    const where: any = {};
+    if (environment) where.environment = environment;
+
     const equipment = await prisma.equipment.findMany({
+      where,
+      orderBy: [{ stationOrder: 'asc' }, { equipmentId: 'asc' }],
       include: {
         vendor: true,
         operator: true,
         location: true,
+        productionLine: true,
+        sensorDefinitions: true,
+        digitalTwinState: true,
         extractedClauses: true,
         manufacturerRules: true,
         governmentRules: true,
@@ -71,6 +82,8 @@ app.get('/api/equipment', async (req, res) => {
     res.status(500).json({ error: err.message });
   }
 });
+
+app.use('/api', factoryRoutes);
 
 // GET /api/passport/:equipmentId
 app.get('/api/passport/:equipmentId', async (req, res) => {
@@ -291,8 +304,15 @@ app.get('/api/notifications', async (req, res) => {
 export { app };
 
 if (require.main === module) {
-  app.listen(ENV.PORT, () => {
-    console.log(`⚡ AI-Powered Compliance Engine API running on http://localhost:${ENV.PORT}`);
-    startTelemetrySimulator();
-  });
+  bootstrapManufacturingEnvironment()
+    .then(() => {
+      app.listen(ENV.PORT, () => {
+        console.log(`⚡ TwinSense + CLAUSEGUARD API running on http://localhost:${ENV.PORT}`);
+        startTelemetrySimulator();
+      });
+    })
+    .catch((err) => {
+      console.error('Failed to bootstrap manufacturing environment:', err);
+      process.exit(1);
+    });
 }
