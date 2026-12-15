@@ -14,7 +14,7 @@ const PY_PORT = 18801;
 process.env.INTELLIGENCE_SERVICE_URL = `http://127.0.0.1:${PY_PORT}`;
 
 async function waitForPython(url: string) {
-  for (let i = 0; i < 30; i++) {
+  for (let i = 0; i < 60; i++) {
     try {
       const r = await fetch(`${url}/health`);
       if (r.ok) return;

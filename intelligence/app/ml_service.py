@@ -6,11 +6,14 @@ bearing vibration diagnostics, trajectory degradation horizon prediction, and SH
 """
 
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, TYPE_CHECKING
+import gc
 import json
 import joblib
 import numpy as np
-import shap
+
+if TYPE_CHECKING:
+    import shap
 
 ROOT_DIR = Path(__file__).resolve().parents[1]
 ARTIFACTS_DIR = ROOT_DIR / "artifacts"
@@ -20,7 +23,7 @@ class IntelligenceModelManager:
     def __init__(self) -> None:
         self.registry: Dict[str, Any] = {"models": []}
         self.artifacts: Dict[str, Any] = {}
-        self.shap_explainers: Dict[str, shap.TreeExplainer] = {}
+        self.shap_explainers: Dict[str, Any] = {}
         self.reload()
 
     def reload(self) -> None:
@@ -31,18 +34,35 @@ class IntelligenceModelManager:
             self.shap_explainers = {}
             return
 
+        # Load only lightweight registry metadata at boot; lazy-load .joblib & SHAP on first inference
         self.registry = json.loads(reg_path.read_text())
         self.artifacts = {}
         self.shap_explainers = {}
 
-        for entry in self.registry.get("models", []):
-            name = entry["modelName"]
-            artifact_file = ARTIFACTS_DIR / entry["artifactPath"]
-            if artifact_file.exists():
-                loaded = joblib.load(artifact_file)
-                self.artifacts[name] = loaded
-                if "base_rf" in loaded:
-                    self.shap_explainers[name] = shap.TreeExplainer(loaded["base_rf"])
+    def _get_artifact(self, model_name: str) -> Optional[Dict[str, Any]]:
+        if model_name in self.artifacts:
+            return self.artifacts[model_name]
+        meta = self._find_meta(model_name)
+        if not meta:
+            return None
+        artifact_file = ARTIFACTS_DIR / meta["artifactPath"]
+        if not artifact_file.exists():
+            return None
+        loaded = joblib.load(artifact_file)
+        self.artifacts[model_name] = loaded
+        gc.collect()
+        return loaded
+
+    def _get_explainer(self, model_name: str) -> Optional[Any]:
+        if model_name in self.shap_explainers:
+            return self.shap_explainers[model_name]
+        art = self._get_artifact(model_name)
+        if not art or "base_rf" not in art:
+            return None
+        import shap
+        explainer = shap.TreeExplainer(art["base_rf"])
+        self.shap_explainers[model_name] = explainer
+        return explainer
 
     def get_registry(self) -> Dict[str, Any]:
         return self.registry
@@ -61,7 +81,8 @@ class IntelligenceModelManager:
 
     def detect_anomaly(self, equipment_type: str, telemetry: Dict[str, Any]) -> Dict[str, Any]:
         model_name = "isolation_forest_mfg"
-        if not self._is_supported(model_name, equipment_type) or model_name not in self.artifacts:
+        art = self._get_artifact(model_name) if self._is_supported(model_name, equipment_type) else None
+        if art is None:
             return {
                 "status": "UNAVAILABLE",
                 "sourceType": "UNAVAILABLE",
@@ -69,8 +90,6 @@ class IntelligenceModelManager:
                 "modelVersion": "N/A",
                 "reason": f"No validated anomaly detection model exists for equipment type '{equipment_type}'.",
             }
-
-        art = self.artifacts[model_name]
         meta = self._find_meta(model_name) or {}
 
         temp_c = float(telemetry.get("temperature") or telemetry.get("motorTemperature") or 45.0)
@@ -121,7 +140,8 @@ class IntelligenceModelManager:
 
     def classify_failure(self, equipment_type: str, telemetry: Dict[str, Any]) -> Dict[str, Any]:
         model_name = "random_forest_ai4i"
-        if not self._is_supported(model_name, equipment_type) or model_name not in self.artifacts:
+        art = self._get_artifact(model_name) if self._is_supported(model_name, equipment_type) else None
+        if art is None:
             return {
                 "status": "UNAVAILABLE",
                 "sourceType": "UNAVAILABLE",
@@ -129,8 +149,6 @@ class IntelligenceModelManager:
                 "modelVersion": "N/A",
                 "reason": f"No validated failure classification model exists for equipment type '{equipment_type}'.",
             }
-
-        art = self.artifacts[model_name]
         meta = self._find_meta(model_name) or {}
 
         temp_c = float(telemetry.get("temperature") or telemetry.get("motorTemperature") or 45.0)
@@ -162,7 +180,7 @@ class IntelligenceModelManager:
 
         # Bearing vibration sub-model if supported (e.g. Robotic Assembly Cell)
         bearing_result = None
-        if self._is_supported("bearing_vibration_rf", equipment_type) and "bearing_vibration_rf" in self.artifacts:
+        if self._is_supported("bearing_vibration_rf", equipment_type):
             bearing_result = self.classify_bearing_fault(equipment_type, telemetry)
 
         return {
@@ -182,14 +200,13 @@ class IntelligenceModelManager:
 
     def classify_bearing_fault(self, equipment_type: str, telemetry: Dict[str, Any]) -> Dict[str, Any]:
         model_name = "bearing_vibration_rf"
-        if not self._is_supported(model_name, equipment_type) or model_name not in self.artifacts:
+        art = self._get_artifact(model_name) if self._is_supported(model_name, equipment_type) else None
+        if art is None:
             return {
                 "status": "UNAVAILABLE",
                 "sourceType": "UNAVAILABLE",
                 "reason": f"Bearing vibration classifier is not validated for equipment type '{equipment_type}'.",
             }
-
-        art = self.artifacts[model_name]
         meta = self._find_meta(model_name) or {}
 
         vib_rms = float(telemetry.get("vibration") or 1.5)
@@ -223,7 +240,8 @@ class IntelligenceModelManager:
         self, equipment_type: str, history: List[Dict[str, Any]]
     ) -> Dict[str, Any]:
         model_name = "trajectory_horizon_rf"
-        if not self._is_supported(model_name, equipment_type) or model_name not in self.artifacts:
+        art = self._get_artifact(model_name) if self._is_supported(model_name, equipment_type) else None
+        if art is None:
             return {
                 "status": "UNAVAILABLE",
                 "sourceType": "UNAVAILABLE",
@@ -240,8 +258,6 @@ class IntelligenceModelManager:
                 "modelVersion": "1.0.0",
                 "reason": "Insufficient telemetry history window for horizon prediction.",
             }
-
-        art = self.artifacts[model_name]
         meta = self._find_meta(model_name) or {}
 
         recent = history[-5:]
@@ -303,7 +319,7 @@ class IntelligenceModelManager:
         classes: List[Any],
         target_class: Any,
     ) -> List[Dict[str, Any]]:
-        explainer = self.shap_explainers.get(model_name)
+        explainer = self._get_explainer(model_name)
         if explainer is None:
             return []
 

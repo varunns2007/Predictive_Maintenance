@@ -1,0 +1,31 @@
+# Git & local environment
+.git/
+.gitignore
+.env
+*.env
+!.env.example
+
+# Dependencies & build caches (rebuilt cleanly inside multi-stage Docker)
+**/node_modules/
+**/dist/
+**/.venv/
+**/__pycache__/
+**/*.pyc
+.pytest_cache/
+
+# Local SQLite databases, backups, and uploads
+backend/prisma/*.db
+backend/prisma/*.db-journal
+backend/prisma/backups/
+backend/uploads/
+*.sqlite
+
+# Raw training datasets & test suites (already compiled into intelligence/artifacts/*.joblib)
+intelligence/datasets/*.csv
+intelligence/datasets/external/
+intelligence/training/
+intelligence/tests/
+backend/tests/
+docs/
+mosquitto/
+*.log

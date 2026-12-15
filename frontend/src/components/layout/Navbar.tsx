@@ -26,7 +26,7 @@ export const Navbar: React.FC = () => {
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
-    fetch('http://localhost:5000/api/settings/whatsapp')
+    fetch('/api/settings/whatsapp')
       .then(res => res.json())
       .then(data => {
         if (data.phoneNumber) setWhatsappPhone(data.phoneNumber);
@@ -38,7 +38,7 @@ export const Navbar: React.FC = () => {
   const handleSaveWhatsApp = async (sendTest: boolean = false) => {
     setSaving(true);
     try {
-      await fetch('http://localhost:5000/api/settings/whatsapp', {
+      await fetch('/api/settings/whatsapp', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ phoneNumber: whatsappPhone, apiKey: callmebotKey, sendTest })

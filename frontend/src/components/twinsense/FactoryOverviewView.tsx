@@ -71,7 +71,7 @@ export const FactoryOverviewView: React.FC = () => {
 
   useEffect(() => {
     loadAll();
-    const socket = io('http://localhost:5000', { transports: ['websocket', 'polling'] });
+    const socket = io({ transports: ['websocket', 'polling'] });
     socket.on('twin:sync', () => {
       loadAll();
     });

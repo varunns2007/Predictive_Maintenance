@@ -4,6 +4,7 @@ Handles ML anomaly detection, failure classification, SHAP explainability,
 and (in Phases 5 & 6) NetworkX production graph analysis and SimPy what-if simulation.
 """
 
+import asyncio
 from typing import Any, Dict, List, Optional
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
@@ -12,6 +13,8 @@ from pydantic import BaseModel, Field
 from app.ml_service import model_manager
 from app.production_graph import analyze_production_line
 from app.simpy_simulator import run_what_if_simulation
+
+SIMULATION_SEMAPHORE = asyncio.Semaphore(1)
 
 app = FastAPI(
     title="TwinSense Industrial Intelligence Service",
@@ -53,10 +56,12 @@ class WhatIfSimulationRequest(BaseModel):
 
 @app.get("/health")
 def health():
+    registered = [m["modelName"] for m in model_manager.registry.get("models", [])]
     return {
         "status": "ok",
         "service": "twinsense-intelligence",
-        "modelsLoaded": list(model_manager.artifacts.keys()),
+        "modelsLoaded": registered,
+        "modelsMaterializedInMemory": list(model_manager.artifacts.keys()),
     }
 
 
@@ -122,13 +127,14 @@ def production_analyze(req: ProductionAnalyzeRequest):
 
 
 @app.post("/simulate/what-if")
-def simulate_what_if(req: WhatIfSimulationRequest):
-    return run_what_if_simulation(
-        snapshot=req.snapshot,
-        target_equipment_id=req.targetEquipmentId,
-        horizon_hours=req.horizonHours,
-        replications=req.replications,
-        seed=req.seed,
-        scenario_keys=req.scenarioKeys,
-        params=req.params,
-    )
+async def simulate_what_if(req: WhatIfSimulationRequest):
+    async with SIMULATION_SEMAPHORE:
+        return run_what_if_simulation(
+            snapshot=req.snapshot,
+            target_equipment_id=req.targetEquipmentId,
+            horizon_hours=req.horizonHours,
+            replications=req.replications,
+            seed=req.seed,
+            scenario_keys=req.scenarioKeys,
+            params=req.params,
+        )

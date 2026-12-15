@@ -7,9 +7,18 @@ import {
 } from '../services/decisionOptimizer';
 
 const router = Router();
+let activeSimulations = 0;
+const MAX_CONCURRENT_SIMULATIONS = 1;
 
 // POST /api/simulations/what-if - Runs SimPy simulation on immutable snapshot + compliance-gated ranking
 router.post('/simulations/what-if', async (req: Request, res: Response) => {
+  if (activeSimulations >= MAX_CONCURRENT_SIMULATIONS) {
+    return res.status(429).json({
+      error: 'A What-If simulation is already running. Please wait a moment and retry.',
+    });
+  }
+
+  activeSimulations += 1;
   try {
     const {
       lineCode,
@@ -29,7 +38,7 @@ router.post('/simulations/what-if', async (req: Request, res: Response) => {
       lineCode,
       targetEquipmentId,
       horizonHours,
-      replications,
+      replications: Math.min(10, Math.max(1, Number(replications || 5))),
       seed,
       weights,
       scenarioParams,
@@ -42,6 +51,8 @@ router.post('/simulations/what-if', async (req: Request, res: Response) => {
     return res.status(201).json(result);
   } catch (err: any) {
     return res.status(400).json({ error: err.message });
+  } finally {
+    activeSimulations = Math.max(0, activeSimulations - 1);
   }
 });
 

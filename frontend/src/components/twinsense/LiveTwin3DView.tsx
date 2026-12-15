@@ -27,7 +27,7 @@ export const LiveTwin3DView: React.FC = () => {
 
   useEffect(() => {
     loadData();
-    const socket = io('http://localhost:5000', { transports: ['websocket', 'polling'] });
+    const socket = io({ transports: ['websocket', 'polling'] });
     socket.on('connect', () => setSocketConnected(true));
     socket.on('disconnect', () => setSocketConnected(false));
     socket.on('twin:sync', () => loadData());

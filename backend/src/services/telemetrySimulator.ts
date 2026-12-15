@@ -513,6 +513,26 @@ export async function stepSimulationTick() {
     });
   }
 
+  // Bound Telemetry & ProductionMetric history in SQLite every 25 ticks (never pruning AuditLog)
+  if (simTick % 25 === 0) {
+    const maxRows = ENV.MAX_TELEMETRY_ROWS;
+    const totalTel = await prisma.telemetry.count();
+    if (totalTel > maxRows) {
+      const excess = totalTel - maxRows;
+      const oldRows = await prisma.telemetry.findMany({
+        where: { violations: { none: {} }, tamperingLogs: { none: {} } },
+        orderBy: { timestamp: 'asc' },
+        take: excess,
+        select: { id: true },
+      });
+      if (oldRows.length > 0) {
+        await prisma.telemetry.deleteMany({
+          where: { id: { in: oldRows.map((r) => r.id) } },
+        });
+      }
+    }
+  }
+
   return { clock: getSimulationClock(), twins: tickSnapshots };
 }
 

@@ -1,19 +1,23 @@
 import express from 'express';
 import http from 'http';
+import fs from 'fs';
+import path from 'path';
 import cors from 'cors';
 import { Server as SocketIOServer } from 'socket.io';
 import { ENV } from './config/env';
 import prisma from './db/client';
+import { login, logout } from './controllers/authController';
+import { authenticateJWT, AuthRequest } from './middlewares/authMiddleware';
 import { evaluateCompliance } from './services/complianceEngine';
 import { processAgenticQuery } from './services/agenticAI';
 import { parseContractPDF } from './services/clauseParser';
 import { releasePaymentHold } from './services/financeGovernance';
 import { generateAuditPDFReport } from './services/reportGenerator';
-import { registerTwinBroadcastHook, startTelemetrySimulator } from './services/telemetrySimulator';
+import { getSimulatorStatus, registerTwinBroadcastHook, startTelemetrySimulator, stopTelemetrySimulator } from './services/telemetrySimulator';
 import { setWhatsAppPhoneNumber, getWhatsAppPhoneNumber, sendWhatsAppWarning } from './services/whatsappService';
 import { bootstrapManufacturingEnvironment } from './services/manufacturingBootstrap';
-import { startMqttBridge } from './services/mqttIngestionService';
-import { syncModelRegistryMetadata } from './services/intelligenceClient';
+import { getMqttStatus, startMqttBridge, stopMqttBridge } from './services/mqttIngestionService';
+import { checkIntelligenceHealth, syncModelRegistryMetadata } from './services/intelligenceClient';
 import factoryRoutes from './routes/factoryRoutes';
 import simulatorRoutes from './routes/simulatorRoutes';
 import mlRoutes from './routes/mlRoutes';
@@ -29,9 +33,41 @@ app.use(express.json());
 
 const upload = multer({ dest: 'uploads/' });
 
-// Health check
-app.get('/api/health', (req, res) => {
-  res.json({ status: 'ok', title: 'AI-Powered Equipment Compliance & Risk Governance Platform API', timestamp: new Date() });
+// Authentication Endpoints (JWT preserved)
+app.post('/api/login', login);
+app.post('/api/logout', logout);
+app.get('/api/auth/me', authenticateJWT, (req: AuthRequest, res) => {
+  res.json({ user: req.user });
+});
+
+// Optional strict auth guard when REQUIRE_AUTH=true
+app.use('/api', (req, res, next) => {
+  if (!ENV.REQUIRE_AUTH) return next();
+  if (['/health', '/login', '/logout'].includes(req.path)) return next();
+  return authenticateJWT(req as AuthRequest, res, next);
+});
+
+// Comprehensive Health check (used by Render & Docker)
+app.get('/api/health', async (_req, res) => {
+  try {
+    await prisma.$queryRaw`SELECT 1`;
+    const [intelligence, sim] = await Promise.all([
+      checkIntelligenceHealth(),
+      Promise.resolve(getSimulatorStatus(false)),
+    ]);
+    res.json({
+      status: 'ok',
+      service: 'twinsense-unified-gateway',
+      database: 'ok',
+      intelligence,
+      mqtt: getMqttStatus(),
+      simulator: { running: sim.running, tick: sim.tick },
+      uptimeSec: Math.round(process.uptime()),
+      timestamp: new Date().toISOString(),
+    });
+  } catch (err: any) {
+    res.status(503).json({ status: 'error', error: err.message });
+  }
 });
 
 // GET & POST WhatsApp Settings
@@ -100,6 +136,25 @@ app.use('/api', productionRoutes);
 app.use('/api', simulationRoutes);
 app.use('/api', verificationRoutes);
 app.use('/api', digitalTwinRoutes);
+
+// Serve compiled React SPA in single-container production mode (never intercept /api or /socket.io)
+const candidateDistDirs = [
+  ENV.FRONTEND_DIST_DIR,
+  path.resolve(__dirname, '../public'),
+  path.resolve(__dirname, '../../frontend/dist'),
+].filter(Boolean);
+
+const frontendDistDir = candidateDistDirs.find((dir) => fs.existsSync(path.join(dir, 'index.html')));
+
+if (frontendDistDir) {
+  app.use(express.static(frontendDistDir));
+  app.get('*', (req, res, next) => {
+    if (req.path.startsWith('/api') || req.path.startsWith('/socket.io')) {
+      return next();
+    }
+    return res.sendFile(path.join(frontendDistDir, 'index.html'));
+  });
+}
 
 // GET /api/passport/:equipmentId
 app.get('/api/passport/:equipmentId', async (req, res) => {
@@ -335,15 +390,40 @@ export { app, httpServer, io };
 if (require.main === module) {
   bootstrapManufacturingEnvironment()
     .then(async () => {
-      await syncModelRegistryMetadata();
       startMqttBridge();
-      httpServer.listen(ENV.PORT, () => {
-        console.log(`⚡ TwinSense Industrial Digital Twin & CLAUSEGUARD API running on http://localhost:${ENV.PORT}`);
-        startTelemetrySimulator();
+      httpServer.listen(ENV.PORT, ENV.HOST, () => {
+        console.log(`⚡ TwinSense Unified Gateway running on http://${ENV.HOST}:${ENV.PORT}`);
+        if (frontendDistDir) {
+          console.log(`🌐 Serving compiled React SPA from ${frontendDistDir}`);
+        }
+        if (process.env.DISABLE_SIMULATOR !== 'true') {
+          startTelemetrySimulator();
+        }
       });
+
+      // Retry syncing model metadata while FastAPI starts up in parallel
+      syncModelRegistryMetadata(6).catch(() => undefined);
     })
     .catch((err) => {
       console.error('Failed to bootstrap TwinSense environment:', err);
       process.exit(1);
     });
+
+  const gracefulShutdown = async (signal: string) => {
+    console.log(`🛑 Received ${signal}, shutting down TwinSense gracefully...`);
+    stopTelemetrySimulator();
+    stopMqttBridge();
+    io.close();
+    httpServer.close(async () => {
+      await prisma.$disconnect();
+      process.exit(0);
+    });
+    setTimeout(async () => {
+      await prisma.$disconnect();
+      process.exit(0);
+    }, 5000).unref();
+  };
+
+  process.on('SIGTERM', () => void gracefulShutdown('SIGTERM'));
+  process.on('SIGINT', () => void gracefulShutdown('SIGINT'));
 }
