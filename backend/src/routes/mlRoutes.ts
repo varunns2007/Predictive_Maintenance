@@ -75,7 +75,7 @@ router.post('/ml/predict/:equipmentId', async (req: Request, res: Response) => {
       equipmentType: equipment.type,
       telemetry: telemetryObj,
       history: historyArr,
-    });
+    }, 45000);
 
     if (!mlRes.ok) {
       return res.status(503).json({

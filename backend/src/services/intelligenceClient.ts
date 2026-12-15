@@ -3,7 +3,7 @@ import prisma from '../db/client';
 function getIntelligenceUrl() {
   return process.env.INTELLIGENCE_SERVICE_URL || 'http://127.0.0.1:8000';
 }
-const DEFAULT_TIMEOUT_MS = 10000;
+const DEFAULT_TIMEOUT_MS = 45000;
 
 async function fetchWithTimeout(url: string, options: RequestInit = {}, timeoutMs = DEFAULT_TIMEOUT_MS) {
   const controller = new AbortController();

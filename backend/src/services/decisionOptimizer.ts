@@ -235,7 +235,7 @@ export async function runWhatIfAndOptimize(params: {
     replications,
     seed,
     params: params.scenarioParams || {},
-  }, 15000);
+  }, 45000);
 
   if (!simRes.ok) {
     return {

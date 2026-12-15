@@ -60,7 +60,7 @@ class IntelligenceModelManager:
         if not art or "base_rf" not in art:
             return None
         import shap
-        explainer = shap.TreeExplainer(art["base_rf"])
+        explainer = shap.TreeExplainer(art["base_rf"], feature_perturbation="tree_path_dependent")
         self.shap_explainers[model_name] = explainer
         return explainer
 
@@ -222,10 +222,6 @@ class IntelligenceModelManager:
         prob_map = {str(cls): round(float(p), 4) for cls, p in zip(classes, probs)}
         predicted_class = str(classes[int(np.argmax(probs))])
 
-        shap_contributions = self._compute_shap_contributions(
-            model_name, vec, art["feature_cols"], classes, predicted_class
-        )
-
         return {
             "status": "AVAILABLE",
             "sourceType": "MODEL_DERIVED",
@@ -233,7 +229,7 @@ class IntelligenceModelManager:
             "modelVersion": meta.get("version", "1.0.0"),
             "predictedBearingClass": predicted_class,
             "classProbabilities": prob_map,
-            "shapContributions": shap_contributions,
+            "shapContributions": [],
         }
 
     def predict_degradation_horizon(
@@ -289,10 +285,6 @@ class IntelligenceModelManager:
         probs = art["calibrated_model"].predict_proba(vec)[0]
         imminent_prob = round(float(probs[1]), 4) if len(probs) > 1 else round(float(probs[0]), 4)
 
-        shap_contributions = self._compute_shap_contributions(
-            model_name, vec, art["feature_cols"], [0, 1], 1
-        )
-
         # Express horizon carefully as probability within 10-tick window (NO false precision RUL)
         return {
             "status": "AVAILABLE",
@@ -308,7 +300,7 @@ class IntelligenceModelManager:
             "horizonSummary": (
                 f"Calibrated {round(imminent_prob * 100, 1)}% (±8%) probability of threshold breach within next 10 simulation ticks."
             ),
-            "shapContributions": shap_contributions,
+            "shapContributions": [],
         }
 
     def _compute_shap_contributions(
