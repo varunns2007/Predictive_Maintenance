@@ -64,7 +64,7 @@ export const App: React.FC = () => {
     <ThemeProvider>
       <AuthProvider>
         <Router>
-          <div className="flex min-h-screen bg-[#FFF9EB] text-[#2B0509]">
+          <div className="flex min-h-screen bg-[#09090b] text-zinc-100">
             <Sidebar
               onOpenUploadModal={() => setShowUploadModal(true)}
               onToggleAIDrawer={() => setShowAIDrawer(!showAIDrawer)}

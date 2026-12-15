@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { Link } from 'react-router-dom';
 import { fetchClauses, confirmClause, rejectClause } from '../../services/api';
 import { FileText, CheckCircle2, AlertTriangle, XCircle, ShieldCheck, Cpu } from 'lucide-react';
 
@@ -57,6 +58,10 @@ export const ClauseConfirmationView: React.FC = () => {
 
   return (
     <div className="p-6 space-y-6 bg-[#FFF9EB] min-h-screen text-[#2B0509]">
+      <div className="flex flex-wrap items-center gap-2 text-xs">
+        <Link to="/clauses" className="px-3 py-1.5 rounded-lg bg-[#5D0D18] text-[#FFF9EB] font-bold">Contract Rules</Link>
+        <Link to="/compliance" className="px-3 py-1.5 rounded-lg bg-[#FFFDF7] border border-[#9FB2AC]/50 text-[#5D0D18] font-bold">Violations Log</Link>
+      </div>
       {/* Header Banner */}
       <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4 bg-[#5D0D18] p-6 rounded-3xl text-[#FFF9EB] border border-[#7A1422] shadow-xl">
         <div>

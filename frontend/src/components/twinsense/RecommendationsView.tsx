@@ -1,11 +1,12 @@
 import React, { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import {
   approveRecommendationApi,
   executeSimulatedRecommendationApi,
   fetchRecommendations,
   rejectRecommendationApi,
 } from '../../services/api';
-import { CheckCircle2, PlayCircle, ShieldCheck, XCircle } from 'lucide-react';
+import { CheckCircle2, PlayCircle, XCircle } from 'lucide-react';
 
 export const RecommendationsView: React.FC = () => {
   const [recommendations, setRecommendations] = useState<any[]>([]);
@@ -27,96 +28,93 @@ export const RecommendationsView: React.FC = () => {
 
   const handleApprove = async (id: string) => {
     await approveRecommendationApi(id, 'Varun (Operations Lead)');
-    setBanner('Recommendation approved and logged to SHA-256 audit chain. Ready for simulated execution.');
+    setBanner('Recommendation approved.');
     await loadData();
   };
 
   const handleReject = async (id: string) => {
     await rejectRecommendationApi(id, 'Varun (Operations Lead)');
-    setBanner('Recommendation rejected and logged to SHA-256 audit chain.');
+    setBanner('Recommendation rejected.');
     await loadData();
   };
 
-  const handleExecuteSimulated = async (id: string) => {
+  const handleExecute = async (id: string) => {
     await executeSimulatedRecommendationApi(id, 'Varun (Operations Lead)');
-    setBanner('Simulated maintenance action launched! Pending Outcome Verification created.');
+    setBanner('Simulated maintenance action started. Check Outcome Verification.');
     await loadData();
   };
 
   return (
-    <div className="p-6 space-y-6 bg-[#FFF9EB] min-h-screen text-[#2B0509]">
-      <div className="bg-[#FFFDF7] p-5 rounded-2xl border border-[#9FB2AC]/40 shadow-sm">
-        <h1 className="text-xl font-black text-[#5D0D18] flex items-center gap-2">
-          <ShieldCheck className="w-5 h-5" /> Decision Recommendations &amp; Human Approval Gate
-        </h1>
-        <p className="text-xs text-[#5D0D18]/70 font-semibold mt-0.5">
-          All operational decisions require authorized human approval. Only simulated prototype actions are executed here—never real physical machinery.
-        </p>
+    <div className="p-6 max-w-5xl mx-auto space-y-5 text-zinc-100">
+      <div className="flex flex-wrap items-center justify-between gap-3 bg-[#121215] border border-zinc-800 rounded-2xl p-5">
+        <div>
+          <h1 className="text-base font-bold text-white">Decisions &amp; human approval</h1>
+          <p className="text-xs text-zinc-400 mt-0.5">Approve ranked compliant actions and run simulated execution</p>
+        </div>
+        <div className="flex items-center gap-2 text-xs">
+          <span className="px-3 py-1.5 rounded-lg bg-zinc-100 text-zinc-950 font-semibold">Recommendations</span>
+          <Link to="/verifications" className="px-3 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-300">
+            Outcome Verification →
+          </Link>
+        </div>
       </div>
 
       {banner && (
-        <div className="p-3.5 rounded-xl bg-emerald-100 border border-emerald-400 text-emerald-900 text-xs font-bold">
+        <div className="p-3 rounded-xl bg-emerald-950/40 border border-emerald-700/50 text-emerald-300 text-xs">
           {banner}
         </div>
       )}
 
       {loading ? (
-        <div className="p-6 text-center font-bold text-[#5D0D18]">Loading recommendations...</div>
+        <div className="p-6 text-center text-xs text-zinc-400">Loading recommendations...</div>
       ) : recommendations.length === 0 ? (
-        <div className="p-8 rounded-2xl bg-[#FFFDF7] border border-[#9FB2AC]/40 text-center text-xs font-semibold">
-          No recommendations generated yet. Run a simulation in the What-If Simulation Laboratory first.
+        <div className="p-6 rounded-2xl bg-[#121215] border border-zinc-800 text-center text-xs text-zinc-400">
+          No recommendations yet. Run a What-If simulation first.
         </div>
       ) : (
-        <div className="space-y-4">
+        <div className="space-y-3.5">
           {recommendations.map((rec) => (
-            <div key={rec.id} className="bg-[#FFFDF7] p-5 rounded-2xl border border-[#9FB2AC]/40 shadow-sm space-y-3">
-              <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+            <div key={rec.id} className="bg-[#121215] border border-zinc-800 rounded-2xl p-5 space-y-3">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
-                  <div className="flex items-center gap-2">
-                    <span className="font-mono text-xs font-black text-[#5D0D18]">{rec.equipment?.equipmentId}</span>
-                    <span className="px-2 py-0.5 rounded bg-[#5D0D18]/10 text-[#5D0D18] font-mono text-[10px] font-bold">
-                      {rec.status}
-                    </span>
+                  <div className="flex items-center gap-2 text-xs font-mono">
+                    <span className="text-white font-bold">{rec.equipment?.equipmentId}</span>
+                    <span className="px-2 py-0.5 rounded bg-zinc-800 text-zinc-300 text-[10px]">{rec.status}</span>
                   </div>
-                  <h2 className="text-base font-black text-[#5D0D18] mt-1">{rec.title}</h2>
+                  <div className="text-sm font-semibold text-white mt-1">{rec.title}</div>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-2">
+                <div className="flex items-center gap-2">
                   {rec.status === 'PENDING_APPROVAL' && (
                     <>
                       <button
                         onClick={() => handleApprove(rec.id)}
-                        className="px-4 py-2 rounded-xl bg-emerald-700 text-white text-xs font-bold flex items-center gap-1.5"
+                        className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-medium flex items-center gap-1"
                       >
-                        <CheckCircle2 className="w-4 h-4" /> Approve Decision
+                        <CheckCircle2 className="w-3.5 h-3.5" /> Approve
                       </button>
                       <button
                         onClick={() => handleReject(rec.id)}
-                        className="px-4 py-2 rounded-xl bg-red-600 text-white text-xs font-bold flex items-center gap-1.5"
+                        className="px-3 py-1.5 rounded-lg bg-rose-600/80 hover:bg-rose-600 text-white text-xs font-medium flex items-center gap-1"
                       >
-                        <XCircle className="w-4 h-4" /> Reject
+                        <XCircle className="w-3.5 h-3.5" /> Reject
                       </button>
                     </>
                   )}
                   {rec.status === 'APPROVED' && (
                     <button
-                      onClick={() => handleExecuteSimulated(rec.id)}
-                      className="px-4 py-2 rounded-xl bg-[#5D0D18] text-[#FFF9EB] text-xs font-black flex items-center gap-1.5"
+                      onClick={() => handleExecute(rec.id)}
+                      className="px-3.5 py-1.5 rounded-lg bg-zinc-100 hover:bg-white text-zinc-950 text-xs font-semibold flex items-center gap-1.5"
                     >
-                      <PlayCircle className="w-4 h-4" /> Execute Simulated Action
+                      <PlayCircle className="w-3.5 h-3.5" /> Execute Simulated Action
                     </button>
                   )}
                 </div>
               </div>
 
-              <div className="text-xs leading-relaxed bg-[#FFF9EB] p-3.5 rounded-xl border border-[#9FB2AC]/30 space-y-1">
-                <div><strong>Rationale:</strong> {rec.rationale}</div>
-                <div><strong>Trade-offs:</strong> {rec.tradeOffs}</div>
-                {rec.approvedBy && (
-                  <div className="font-mono text-[11px] text-[#5D0D18]">
-                    Approved by {rec.approvedBy} at {new Date(rec.approvedAt).toLocaleString()}
-                  </div>
-                )}
+              <div className="text-xs text-zinc-400 space-y-1 bg-[#09090b] p-3.5 rounded-xl border border-zinc-800/80">
+                <div><span className="text-zinc-300">Rationale:</span> {rec.rationale}</div>
+                <div><span className="text-zinc-300">Trade-offs:</span> {rec.tradeOffs}</div>
               </div>
             </div>
           ))}

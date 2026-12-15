@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { fetchProductionAnalysis } from '../../services/api';
-import { GitBranch, RefreshCw, ShieldAlert } from 'lucide-react';
+import { AlertTriangle, RefreshCw } from 'lucide-react';
 
 export const ProductionIntelligenceView: React.FC = () => {
   const [analysis, setAnalysis] = useState<any | null>(null);
@@ -14,7 +14,7 @@ export const ProductionIntelligenceView: React.FC = () => {
       const res = await fetchProductionAnalysis(true);
       setAnalysis(res);
     } catch (err: any) {
-      setError(err?.response?.data?.reason || err?.message || 'Python NetworkX service unavailable');
+      setError(err?.response?.data?.reason || err?.message || 'Production graph service unavailable');
     } finally {
       setLoading(false);
     }
@@ -29,72 +29,63 @@ export const ProductionIntelligenceView: React.FC = () => {
   const edges = analysis?.graph?.edges || [];
 
   return (
-    <div className="p-6 space-y-6 bg-[#FFF9EB] min-h-screen text-[#2B0509]">
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-[#FFFDF7] p-5 rounded-2xl border border-[#9FB2AC]/40 shadow-sm">
+    <div className="p-6 max-w-5xl mx-auto space-y-5 text-zinc-100">
+      <div className="flex items-center justify-between bg-[#121215] border border-zinc-800 rounded-2xl p-5">
         <div>
-          <h1 className="text-xl font-black text-[#5D0D18] flex items-center gap-2">
-            <GitBranch className="w-5 h-5" /> Production Intelligence &amp; Bottleneck Analysis (NetworkX)
-          </h1>
-          <p className="text-xs text-[#5D0D18]/70 font-semibold mt-0.5">
-            Distinguishes root production constraints from upstream blockage &amp; downstream starvation symptoms
+          <h1 className="text-base font-bold text-white">Production &amp; bottleneck analysis</h1>
+          <p className="text-xs text-zinc-400 mt-0.5">
+            Root constraint isolation vs. upstream blockage and downstream starvation
           </p>
         </div>
         <button
           onClick={loadAnalysis}
-          className="px-4 py-2 rounded-xl bg-[#5D0D18] text-[#FFF9EB] text-xs font-black flex items-center gap-1.5"
+          className="px-3.5 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-100 text-xs font-medium flex items-center gap-1.5"
         >
-          <RefreshCw className="w-3.5 h-3.5" /> Recompute Graph
+          <RefreshCw className="w-3.5 h-3.5" /> Recompute
         </button>
       </div>
 
-      {loading && <div className="p-6 text-center font-bold text-[#5D0D18]">Computing NetworkX production graph...</div>}
+      {loading && <div className="p-6 text-center text-xs text-zinc-400">Analyzing dependency graph...</div>}
 
       {error && (
-        <div className="p-5 rounded-2xl bg-amber-100 border border-amber-400 text-amber-950 text-xs font-bold">
+        <div className="p-4 rounded-xl bg-amber-950/40 border border-amber-700/50 text-amber-300 text-xs">
           UNAVAILABLE: {error}
         </div>
       )}
 
       {summary && (
-        <>
-          {/* Root Constraint Banner */}
-          <div className="p-5 rounded-2xl bg-[#5D0D18] text-[#FFF9EB] flex flex-col md:flex-row md:items-center justify-between gap-4 shadow-md">
-            <div>
-              <div className="text-[10px] font-mono uppercase text-[#9FB2AC] flex items-center gap-1.5">
-                <ShieldAlert className="w-4 h-4 text-amber-300" /> Root Production Constraint Identified
-              </div>
-              <div className="text-lg font-black mt-1">{summary.rootBottleneckEquipmentId}: {summary.rootBottleneckReason}</div>
-              <div className="text-xs opacity-85 mt-1">
-                Affected Upstream: <strong>{summary.affectedUpstream?.join(', ') || 'None'}</strong> • Affected Downstream: <strong>{summary.affectedDownstream?.join(', ') || 'None'}</strong>
+        <div className="bg-[#121215] border border-zinc-800 rounded-2xl p-5 space-y-5">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+            <div className="bg-[#09090b] border border-zinc-800 rounded-xl p-4">
+              <div className="text-xs text-zinc-400">Throughput</div>
+              <div className="text-2xl font-bold font-mono text-white mt-1">
+                {summary.actualThroughputPerHour} / {summary.nominalThroughputPerHour} u/hr
               </div>
             </div>
-            <div className="grid grid-cols-3 gap-3 text-center font-mono bg-[#320409] p-3 rounded-xl">
-              <div>
-                <div className="text-[10px] opacity-75">Throughput</div>
-                <div className="text-sm font-black">{summary.actualThroughputPerHour} u/hr</div>
+            <div className="bg-[#09090b] border border-zinc-800 rounded-xl p-4">
+              <div className="text-xs text-zinc-400">Line OEE</div>
+              <div className="text-2xl font-bold font-mono text-white mt-1">
+                {summary.lineOeePct ?? 'N/A'}%
               </div>
-              <div>
-                <div className="text-[10px] opacity-75">Loss/hr</div>
-                <div className="text-sm font-black text-amber-300">{summary.productionLossUnits} u</div>
-              </div>
-              <div>
-                <div className="text-[10px] opacity-75">Line OEE</div>
-                <div className="text-sm font-black">{summary.lineOeePct ?? 'N/A'}%</div>
+            </div>
+            <div className="bg-[#09090b] border border-zinc-800 rounded-xl p-4">
+              <div className="text-xs text-zinc-400">Root bottleneck</div>
+              <div className="text-2xl font-bold font-mono text-orange-400 mt-1">
+                {summary.rootBottleneckEquipmentId}
               </div>
             </div>
           </div>
 
-          {/* Buffer & Dependency Edges */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
             {edges.map((e: any) => (
-              <div key={`${e.upstream}-${e.downstream}`} className="bg-[#FFFDF7] p-4 rounded-2xl border border-[#9FB2AC]/40">
-                <div className="flex items-center justify-between text-xs font-mono font-black text-[#5D0D18]">
-                  <span>{e.upstream} → {e.downstream}</span>
-                  <span>WIP: {e.currentWip} / {e.bufferCapacity} ({e.bufferUtilizationPct}%)</span>
+              <div key={`${e.upstream}-${e.downstream}`} className="bg-[#09090b] border border-zinc-800 rounded-xl p-3.5 space-y-2">
+                <div className="flex justify-between text-xs font-mono">
+                  <span className="text-zinc-200">{e.upstream} → {e.downstream}</span>
+                  <span className="text-zinc-400">Buffer {e.currentWip}/{e.bufferCapacity}</span>
                 </div>
-                <div className="w-full h-2.5 bg-[#FFF9EB] rounded-full overflow-hidden mt-2 border border-[#9FB2AC]/40">
+                <div className="w-full h-1.5 bg-zinc-800 rounded-full overflow-hidden">
                   <div
-                    className={`h-full ${e.bufferUtilizationPct >= 80 ? 'bg-red-600' : 'bg-[#5D0D18]'}`}
+                    className={`h-full rounded-full ${e.bufferUtilizationPct >= 80 ? 'bg-red-500' : 'bg-emerald-500'}`}
                     style={{ width: `${e.bufferUtilizationPct}%` }}
                   />
                 </div>
@@ -102,54 +93,42 @@ export const ProductionIntelligenceView: React.FC = () => {
             ))}
           </div>
 
-          {/* Machine Breakdown Table */}
-          <div className="bg-[#FFFDF7] p-5 rounded-2xl border border-[#9FB2AC]/40 overflow-x-auto">
+          <div className="overflow-x-auto">
             <table className="w-full text-xs text-left">
               <thead>
-                <tr className="border-b border-[#9FB2AC]/40 font-mono text-[10px] uppercase text-[#5D0D18]">
+                <tr className="border-b border-zinc-800 text-zinc-500 font-mono text-[11px]">
                   <th className="py-2">Machine</th>
-                  <th>Role Classification</th>
-                  <th>Status</th>
-                  <th>Capacity (Eff/Nom)</th>
-                  <th>Cycle (s)</th>
+                  <th>Role</th>
+                  <th>Capacity</th>
                   <th>Utilization</th>
-                  <th>Blocking</th>
-                  <th>Starvation</th>
-                  <th>Downtime</th>
+                  <th>Blocked / Starved</th>
                   <th>OEE</th>
                 </tr>
               </thead>
               <tbody>
                 {machines.map((m: any) => (
-                  <tr key={m.equipmentId} className="border-b border-[#9FB2AC]/20 font-mono">
-                    <td className="py-2.5 font-black text-[#5D0D18]">{m.equipmentId}</td>
+                  <tr key={m.equipmentId} className="border-b border-zinc-800/60 font-mono">
+                    <td className="py-2.5 font-bold text-white">{m.equipmentId}</td>
                     <td>
-                      <span
-                        className={`px-2 py-0.5 rounded text-[10px] font-bold ${
-                          m.isRootConstraint
-                            ? 'bg-red-100 text-red-800'
-                            : m.isSymptom
-                            ? 'bg-amber-100 text-amber-800'
-                            : 'bg-emerald-100 text-emerald-800'
-                        }`}
-                      >
-                        {m.roleClassification}
+                      <span className={`text-[11px] ${m.isRootConstraint ? 'text-orange-400 font-semibold' : m.isSymptom ? 'text-amber-300' : 'text-emerald-400'}`}>
+                        {m.isRootConstraint ? 'Root constraint' : m.isSymptom ? 'Downstream/Upstream symptom' : 'Normal'}
                       </span>
                     </td>
-                    <td>{m.operatingStatus}</td>
-                    <td>{m.intrinsicCapacityPerHour} / {m.nominalCapacityPerHour}</td>
-                    <td>{m.actualCycleTimeSec}s</td>
-                    <td>{m.utilizationPct}%</td>
-                    <td>{m.blockingDurationSec}s</td>
-                    <td>{m.starvationDurationSec}s</td>
-                    <td>{m.downtimeSec}s</td>
-                    <td>{m.oeePct ?? 'N/A'}%</td>
+                    <td className="text-zinc-300">{m.intrinsicCapacityPerHour}/{m.nominalCapacityPerHour} u/hr</td>
+                    <td className="text-zinc-300">{m.utilizationPct}%</td>
+                    <td className="text-zinc-400">{m.blockingDurationSec}s / {m.starvationDurationSec}s</td>
+                    <td className="text-zinc-300">{m.oeePct ?? 'N/A'}%</td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
-        </>
+
+          <div className="flex items-start gap-2.5 text-xs text-zinc-400 pt-2 border-t border-zinc-800">
+            <AlertTriangle className="w-4 h-4 text-orange-400 shrink-0 mt-0.5" />
+            <span>{summary.rootBottleneckReason}</span>
+          </div>
+        </div>
       )}
     </div>
   );

@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { Link } from 'react-router-dom';
 import { createAuditCheckpoint, fetchAuditLogs, verifyAuditChain } from '../../services/api';
 import { Key, ShieldCheck, AlertOctagon, RefreshCw, Stamp } from 'lucide-react';
 
@@ -28,6 +29,13 @@ export const AuditChainInspector: React.FC = () => {
 
   return (
     <div className="p-6 space-y-6 bg-[#FFF9EB] min-h-screen text-[#2B0509]">
+      <div className="flex flex-wrap items-center gap-2 text-xs">
+        <Link to="/audit-chain" className="px-3 py-1.5 rounded-lg bg-[#5D0D18] text-[#FFF9EB] font-bold">Audit Chain</Link>
+        <Link to="/adjudication" className="px-3 py-1.5 rounded-lg bg-[#FFFDF7] border border-[#9FB2AC]/50 text-[#5D0D18] font-bold">Financial Adjudication</Link>
+        <Link to="/reports" className="px-3 py-1.5 rounded-lg bg-[#FFFDF7] border border-[#9FB2AC]/50 text-[#5D0D18] font-bold">Reports</Link>
+        <Link to="/operators" className="px-3 py-1.5 rounded-lg bg-[#FFFDF7] border border-[#9FB2AC]/50 text-[#5D0D18] font-bold">Operators</Link>
+        <Link to="/map" className="px-3 py-1.5 rounded-lg bg-[#FFFDF7] border border-[#9FB2AC]/50 text-[#5D0D18] font-bold">GIS Map</Link>
+      </div>
       {/* Header Banner */}
       <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4 bg-[#5D0D18] p-6 rounded-3xl text-[#FFF9EB] border border-[#7A1422] shadow-xl">
         <div>
